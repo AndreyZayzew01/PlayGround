@@ -170,6 +170,29 @@ describe('PREVIEW_DOCUMENT', () => {
     expect(document.window.document.body.innerHTML).toContain('preview-node')
   })
 
+  it('caps the top-level console argument list at 100 entries', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        console.log(...Array.from({ length: 101 }, (_, index) => index))
+        return 'complete'
+      `,
+    })
+
+    const consoleMessage = await waitForMessage(
+      messages,
+      ({ type }) => type === 'console',
+    )
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(consoleMessage.args).toHaveLength(100)
+    expect(consoleMessage.args.slice(0, 99)).toEqual(
+      Array.from({ length: 99 }, (_, index) => index),
+    )
+    expect(consoleMessage.args.at(-1)).toBe('[... 2 more items]')
+  })
+
   it('normalizes a top-level timeout and still completes', async () => {
     const { document, messages } = createPreviewDocument()
     deliverRun(document, {

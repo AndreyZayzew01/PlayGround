@@ -171,7 +171,7 @@ function previewBootstrap() {
       original(...args)
       post('console', {
         level,
-        args: args.map((value) => serialize(value)),
+        args: serialize(args),
       })
     }
   }
