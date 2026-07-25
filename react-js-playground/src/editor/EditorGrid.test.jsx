@@ -1,0 +1,60 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { EditorGrid } from './EditorGrid.jsx'
+
+const props = {
+  project: { html: '', css: '', javascript: '' },
+  diagnostics: [],
+  reveal: null,
+  activeEditor: 'html',
+  onActiveEditorChange: vi.fn(),
+  onCodeChange: vi.fn(),
+  onDiagnosticsChange: vi.fn(),
+  onFormat: vi.fn(),
+  onRun: vi.fn(),
+  labels: { html: 'HTML', css: 'CSS', javascript: 'JavaScript' },
+}
+
+describe('EditorGrid', () => {
+  it('renders all three desktop editor regions', () => {
+    render(<EditorGrid {...props} />)
+
+    expect(screen.getByRole('region', { name: 'HTML' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'CSS' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'JavaScript' })).toBeInTheDocument()
+  })
+
+  it('activates the selected editor tab', async () => {
+    const user = userEvent.setup()
+    const onActiveEditorChange = vi.fn()
+    render(<EditorGrid {...props} onActiveEditorChange={onActiveEditorChange} />)
+
+    await user.click(screen.getByRole('tab', { name: 'CSS' }))
+
+    expect(onActiveEditorChange).toHaveBeenCalledWith('css')
+  })
+
+  it('links each editor tab to its region', () => {
+    render(<EditorGrid {...props} />)
+
+    expect(screen.getByRole('tab', { name: 'CSS' }))
+      .toHaveAttribute('aria-controls', 'editor-panel-css')
+    expect(screen.getByRole('region', { name: 'CSS' }))
+      .toHaveAttribute('id', 'editor-panel-css')
+  })
+
+  it('counts only errors for each editor', () => {
+    render(
+      <EditorGrid
+        {...props}
+        diagnostics={[
+          { source: 'css', severity: 'error', message: 'Invalid property' },
+          { source: 'css', severity: 'warning', message: 'Deprecated value' },
+        ]}
+      />,
+    )
+
+    expect(screen.getByLabelText('CSS errors')).toHaveTextContent('1')
+  })
+})
