@@ -13,4 +13,14 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<main><h1>Hello</h1></main>').html)
       .toBe('<main><h1>Hello</h1></main>')
   })
+
+  it('removes executable content from nested templates', () => {
+    const result = sanitizeHtml(
+      '<template><template><script>evil()</script><button onclick="alert(1)">Hi</button></template></template>',
+    )
+    expect(result.html).toBe('<template><template><button>Hi</button></template></template>')
+    expect(result.warnings).toHaveLength(2)
+    expect(result.warnings.map((item) => item.code).sort())
+      .toEqual(['html.inlineHandler', 'html.scriptTag'])
+  })
 })
