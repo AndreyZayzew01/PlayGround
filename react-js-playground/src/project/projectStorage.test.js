@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { createDefaultProject } from './defaultProject.js'
+import { loadProject, saveProject, STORAGE_KEY } from './projectStorage.js'
+
+describe('projectStorage', () => {
+  it('returns a localized default for missing data', () => {
+    expect(loadProject(window.localStorage, 'ru-RU'))
+      .toEqual({ project: createDefaultProject('ru'), recovered: false })
+  })
+
+  it('round-trips version 1 data', () => {
+    const project = { ...createDefaultProject('en'), javascript: '2 + 3' }
+    saveProject(window.localStorage, project)
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toEqual(project)
+    expect(loadProject(window.localStorage, 'en-US'))
+      .toEqual({ project, recovered: false })
+  })
+
+  it('recovers from malformed data', () => {
+    window.localStorage.setItem(STORAGE_KEY, '{bad json')
+    expect(loadProject(window.localStorage, 'en-US'))
+      .toEqual({ project: createDefaultProject('en'), recovered: true })
+  })
+})
