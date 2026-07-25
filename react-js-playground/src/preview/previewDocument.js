@@ -1,0 +1,239 @@
+function previewBootstrap() {
+  const MAX_DEPTH = 4
+  const MAX_ITEMS = 100
+  const style = document.getElementById('playground-style')
+  const sendToParent = parent.postMessage.bind(parent)
+  let payload = null
+  let hasAcceptedRun = false
+
+  function safeString(value) {
+    try {
+      return String(value)
+    } catch {
+      return '[Unserializable value]'
+    }
+  }
+
+  function describeNode(value) {
+    if (value.nodeType === Node.DOCUMENT_NODE) return '#document'
+    if (value.nodeType === Node.TEXT_NODE) {
+      return `#text("${safeString(value.textContent).slice(0, 80)}")`
+    }
+    if (value.nodeType !== Node.ELEMENT_NODE) {
+      return `[DOM Node ${safeString(value.nodeName)}]`
+    }
+
+    const tag = safeString(value.tagName).toLowerCase()
+    const id = value.id ? `#${safeString(value.id)}` : ''
+    const className = typeof value.className === 'string' && value.className.trim()
+      ? `.${value.className.trim().split(/\s+/).join('.')}`
+      : ''
+    return `<${tag}${id}${className}>`
+  }
+
+  function serialize(value, depth = 0, ancestors = new WeakSet()) {
+    try {
+      if (
+        value === null ||
+        typeof value === 'undefined' ||
+        typeof value === 'string' ||
+        typeof value === 'boolean' ||
+        typeof value === 'number' ||
+        typeof value === 'bigint'
+      ) {
+        return value
+      }
+      if (typeof value === 'symbol') return `[${safeString(value)}]`
+      if (typeof value === 'function') {
+        return `[Function ${value.name || 'anonymous'}]`
+      }
+      if (typeof Node !== 'undefined' && value instanceof Node) {
+        return describeNode(value)
+      }
+      if (depth >= MAX_DEPTH) return '[Max Depth]'
+      if (ancestors.has(value)) return '[Circular]'
+
+      ancestors.add(value)
+      try {
+        if (Array.isArray(value)) {
+          const itemLimit = value.length > MAX_ITEMS ? MAX_ITEMS - 1 : MAX_ITEMS
+          const result = Array.from(
+            { length: Math.min(value.length, itemLimit) },
+            (_, index) => serialize(value[index], depth + 1, ancestors),
+          )
+          if (value.length > MAX_ITEMS) {
+            result.push(`[... ${value.length - itemLimit} more items]`)
+          }
+          return result
+        }
+
+        if (value instanceof Date) {
+          return Number.isNaN(value.getTime())
+            ? '[Date Invalid]'
+            : `[Date ${value.toISOString()}]`
+        }
+
+        if (value instanceof Error) {
+          return {
+            name: safeString(value.name),
+            message: safeString(value.message),
+            stack: typeof value.stack === 'string' ? value.stack : null,
+          }
+        }
+
+        const keys = Object.keys(value)
+        const keyLimit = keys.length > MAX_ITEMS ? MAX_ITEMS - 1 : MAX_ITEMS
+        const result = Object.create(null)
+        for (const key of keys.slice(0, keyLimit)) {
+          try {
+            result[key] = serialize(value[key], depth + 1, ancestors)
+          } catch (error) {
+            result[key] = `[Thrown: ${safeString(error?.message ?? error)}]`
+          }
+        }
+        if (keys.length > MAX_ITEMS) {
+          result['[Truncated]'] = `${keys.length - keyLimit} more keys`
+        }
+        return result
+      } finally {
+        ancestors.delete(value)
+      }
+    } catch (error) {
+      return `[Unserializable: ${safeString(error?.message ?? error)}]`
+    }
+  }
+
+  function normalizeError(error, location = {}) {
+    const errorObject = error && typeof error === 'object' ? error : null
+    return {
+      source: 'javascript',
+      severity: 'error',
+      name: safeString(errorObject?.name || 'Error'),
+      message: safeString(errorObject?.message ?? error),
+      stack: typeof errorObject?.stack === 'string' ? errorObject.stack : null,
+      line: Number.isInteger(location.line) ? location.line : null,
+      column: Number.isInteger(location.column) ? location.column : null,
+    }
+  }
+
+  function timeoutError() {
+    return {
+      source: 'javascript',
+      severity: 'error',
+      name: 'TimeoutError',
+      message: '__PLAYGROUND_TIMEOUT__',
+      stack: null,
+      line: null,
+      column: null,
+    }
+  }
+
+  function post(type, details = {}) {
+    if (!payload) return
+    sendToParent({
+      ...details,
+      channel: 'playground',
+      type,
+      runId: payload.runId,
+      token: payload.token,
+    }, '*')
+  }
+
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const original = console[level].bind(console)
+    console[level] = (...args) => {
+      original(...args)
+      post('console', {
+        level,
+        args: args.map((value) => serialize(value)),
+      })
+    }
+  }
+
+  window.addEventListener('error', (event) => {
+    post('runtime-error', normalizeError(event.error ?? event.message, {
+      line: event.lineno,
+      column: event.colno,
+    }))
+  })
+
+  window.addEventListener('unhandledrejection', (event) => {
+    post('unhandled-rejection', normalizeError(event.reason))
+  })
+
+  function isRunPayload(data) {
+    return Boolean(
+      data &&
+      typeof data === 'object' &&
+      data.channel === 'playground' &&
+      data.type === 'run' &&
+      typeof data.runId === 'string' &&
+      data.runId.length > 0 &&
+      typeof data.token === 'string' &&
+      data.token.length > 0 &&
+      typeof data.html === 'string' &&
+      typeof data.css === 'string' &&
+      typeof data.javascript === 'string' &&
+      typeof data.guardIdentifier === 'string' &&
+      /^[$A-Z_a-z][$\w]*$/.test(data.guardIdentifier) &&
+      Number.isFinite(data.timeoutMs) &&
+      data.timeoutMs > 0
+    )
+  }
+
+  async function executeRun() {
+    document.body.innerHTML = payload.html
+    style.textContent = payload.css
+
+    try {
+      const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
+      const deadline = performance.now() + payload.timeoutMs
+      const guard = () => performance.now() > deadline
+      const execute = new AsyncFunction(
+        payload.guardIdentifier,
+        `"use strict";\n${payload.javascript}\n//# sourceURL=playground-user.js`,
+      )
+      const result = await execute(guard)
+      post('result', { value: serialize(result) })
+    } catch (error) {
+      post(
+        'runtime-error',
+        error?.message === '__PLAYGROUND_TIMEOUT__'
+          ? timeoutError()
+          : normalizeError(error),
+      )
+    } finally {
+      post('complete')
+    }
+  }
+
+  function acceptRun(event) {
+    if (
+      hasAcceptedRun ||
+      event.source !== parent ||
+      !isRunPayload(event.data)
+    ) {
+      return
+    }
+
+    hasAcceptedRun = true
+    payload = event.data
+    window.removeEventListener('message', acceptRun)
+    void executeRun()
+  }
+
+  window.addEventListener('message', acceptRun)
+  sendToParent({ channel: 'playground', type: 'ready' }, '*')
+}
+
+export const PREVIEW_DOCUMENT = `<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style id="playground-style"></style>
+  </head>
+  <body>
+    <script>(${previewBootstrap.toString()})()</script>
+  </body>
+</html>`
