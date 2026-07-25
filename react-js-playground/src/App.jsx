@@ -1,104 +1,312 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
-import { Editor } from './Editor.jsx'
-import { ResultPanel } from './ResultPanel.jsx'
+import { Toolbar } from './components/Toolbar.jsx'
+import { dedupeDiagnostics } from './diagnostics/diagnostics.js'
+import { formatSource } from './editor/CodeEditor.jsx'
+import { EditorGrid } from './editor/EditorGrid.jsx'
+import { t } from './i18n/i18n.js'
+import { OutputPanel } from './output/OutputPanel.jsx'
+import { PreviewPane } from './preview/PreviewPane.jsx'
+import { instrumentJavaScript } from './preview/codeInstrumenter.js'
+import { sanitizeHtml } from './preview/htmlSanitizer.js'
+import {
+  createRunDescriptor,
+  createRunIdentity,
+} from './preview/messageProtocol.js'
+import { createDefaultProject } from './project/defaultProject.js'
+import { loadProject, saveProject } from './project/projectStorage.js'
 
-function App() {
-  const [code, setCode] = useState(
-    `// Пример: простые вычисления и console.log
-const x = 2
-const y = 3
-console.log('x + y =', x + y)
+const editorLanguages = ['html', 'css', 'javascript']
 
-// Функция, результат которой вернётся в блок \"Результат\"
-function sum(a, b) {
-  return a + b
-}
-
-sum(10, 20);`,
-  )
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
-  const [logs, setLogs] = useState([])
-
-  function runCode() {
-    setResult(null)
-    setError('')
-    setLogs([])
-
-    const capturedLogs = []
-    const originalLog = console.log
-    const originalError = console.error
-
-    console.log = (...args) => {
-      capturedLogs.push(args.map(String).join(' '))
-      originalLog(...args)
-    }
-    console.error = (...args) => {
-      capturedLogs.push(args.map(String).join(' '))
-      originalError(...args)
-    }
-
-    try {
-      // Обернём код в функцию, которая возвращает результат последнего выражения
-      const codeLines = code.trim().split('\n')
-      const lastLine = codeLines[codeLines.length - 1]?.trim()
-      
-      // Если последняя строка - это выражение (вызов функции, переменная и т.д.), 
-      // добавляем return, игнорируя наличие return внутри функций
-      let codeToExecute = code
-      if (lastLine && 
-          !lastLine.startsWith('const ') && 
-          !lastLine.startsWith('let ') && 
-          !lastLine.startsWith('var ') && 
-          !lastLine.startsWith('function ') && 
-          !lastLine.startsWith('class ') &&
-          !lastLine.startsWith('//') &&
-          lastLine.length > 0 &&
-          !lastLine.match(/^\s*$/)) {  // не пустая строка или только пробелы
-        // Убираем точку с запятой в конце последней строки, если есть
-        const lastLineWithoutSemicolon = lastLine.endsWith(';') 
-          ? lastLine.slice(0, -1).trim() 
-          : lastLine
-        codeLines[codeLines.length - 1] = `return ${lastLineWithoutSemicolon}`
-        codeToExecute = codeLines.join('\n')
-      }
-      
-      // Выполняем код как функцию
-      const fn = new Function(codeToExecute)
-      const value = fn()
-      
-      // Если результат undefined, выводим его в консоль, иначе устанавливаем как результат
-      if (typeof value === 'undefined') {
-        capturedLogs.push('undefined')
-        setResult(null)
-      } else {
-        setResult(value)
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      console.log = originalLog
-      console.error = originalError
-      setLogs(capturedLogs)
-    }
+function addSourceRange(diagnostic, source) {
+  if (
+    Number.isInteger(diagnostic.from) ||
+    !Number.isInteger(diagnostic.line) ||
+    !Number.isInteger(diagnostic.column)
+  ) {
+    return diagnostic
   }
 
-  // Можно сразу показать результат примера при первой загрузке
-  // runCode() вызывать напрямую нельзя (сломает React), поэтому запускаем по кнопке
+  const lines = source.split('\n')
+  const lineIndex = diagnostic.line - 1
+  if (lineIndex < 0 || lineIndex >= lines.length) return diagnostic
+
+  const lineStart = lines
+    .slice(0, lineIndex)
+    .reduce((offset, line) => offset + line.length + 1, 0)
+  const from = Math.min(
+    lineStart + Math.max(0, diagnostic.column - 1),
+    lineStart + lines[lineIndex].length,
+  )
+  return {
+    ...diagnostic,
+    from,
+    to: Math.min(source.length, from + 1),
+  }
+}
+
+function App() {
+  const [initialLoad] = useState(() =>
+    loadProject(window.localStorage, navigator.language))
+  const [project, setProject] = useState(initialLoad.project)
+  const [run, setRun] = useState(null)
+  const [logs, setLogs] = useState([])
+  const [staticDiagnostics, setStaticDiagnostics] = useState({
+    html: [],
+    css: [],
+    javascript: [],
+  })
+  const [runtimeDiagnostics, setRuntimeDiagnostics] = useState([])
+  const [result, setResult] = useState(null)
+  const [saveStatus, setSaveStatus] = useState('saved')
+  const [notice, setNotice] = useState(
+    initialLoad.recovered ? 'notice.storageRecovered' : null)
+  const [reveal, setReveal] = useState(null)
+  const projectRef = useRef(initialLoad.project)
+  const runRef = useRef(null)
+
+  const updateProject = useCallback((updater) => {
+    setProject((current) => {
+      const next = typeof updater === 'function' ? updater(current) : updater
+      projectRef.current = next
+      return next
+    })
+  }, [])
+
+  const runProject = useCallback(() => {
+    const currentProject = projectRef.current
+    const identity = createRunIdentity()
+    const sanitized = sanitizeHtml(currentProject.html)
+    const instrumented = instrumentJavaScript(
+      currentProject.javascript,
+      identity.guardIdentifier,
+    )
+
+    setLogs([])
+    setResult(null)
+    setReveal(null)
+    setRuntimeDiagnostics([
+      ...sanitized.warnings,
+      ...instrumented.syntaxDiagnostics,
+    ])
+
+    if (instrumented.syntaxDiagnostics.length > 0) {
+      runRef.current = null
+      setRun(null)
+      return
+    }
+
+    const descriptor = createRunDescriptor({
+      html: sanitized.html,
+      css: currentProject.css,
+      javascript: instrumented.code,
+    }, identity)
+    runRef.current = descriptor
+    setRun(descriptor)
+  }, [])
+
+  useEffect(() => {
+    const statusTimer = window.setTimeout(() => {
+      setSaveStatus('saving')
+    }, 0)
+    const saveTimer = window.setTimeout(() => {
+      saveProject(window.localStorage, project)
+      setSaveStatus('saved')
+    }, 300)
+    return () => {
+      window.clearTimeout(statusTimer)
+      window.clearTimeout(saveTimer)
+    }
+  }, [project])
+
+  useEffect(() => {
+    if (!project.autoRun) return undefined
+    const runTimer = window.setTimeout(runProject, 600)
+    return () => window.clearTimeout(runTimer)
+  }, [
+    project.autoRun,
+    project.css,
+    project.html,
+    project.javascript,
+    runProject,
+  ])
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.key !== 'Enter' ||
+        (!event.ctrlKey && !event.metaKey)
+      ) {
+        return
+      }
+      event.preventDefault()
+      runProject()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [runProject])
+
+  const handlePreviewEvent = useCallback((event) => {
+    const activeRun = runRef.current
+    if (
+      event.type === 'ready' ||
+      !activeRun ||
+      event.runId !== activeRun.runId ||
+      event.token !== activeRun.token
+    ) {
+      return
+    }
+
+    if (event.type === 'console') {
+      setLogs((current) => [...current, event])
+      return
+    }
+    if (event.type === 'runtime-error' || event.type === 'unhandled-rejection') {
+      const source = editorLanguages.includes(event.source)
+        ? event.source
+        : 'javascript'
+      setRuntimeDiagnostics((current) => [
+        ...current,
+        addSourceRange({
+          ...event,
+          source,
+          severity: event.severity || 'error',
+        }, projectRef.current[source]),
+      ])
+      return
+    }
+    if (event.type === 'result') setResult(event.value)
+  }, [])
+
+  const handleCodeChange = useCallback((language, value) => {
+    updateProject((current) => ({ ...current, [language]: value }))
+  }, [updateProject])
+
+  const handleDiagnosticsChange = useCallback((source, items) => {
+    setStaticDiagnostics((current) => ({ ...current, [source]: items }))
+  }, [])
+
+  const formatLanguages = useCallback(async (languages) => {
+    const snapshot = projectRef.current
+    try {
+      const formatted = await Promise.all(
+        languages.map(async (language) => [
+          language,
+          await formatSource(language, snapshot[language]),
+        ]),
+      )
+      updateProject((current) => {
+        if (languages.some((language) => current[language] !== snapshot[language])) {
+          return current
+        }
+        return Object.fromEntries([
+          ...Object.entries(current),
+          ...formatted,
+        ])
+      })
+      setNotice(null)
+    } catch {
+      setNotice('notice.formatFailed')
+    }
+  }, [updateProject])
+
+  const handleFormat = useCallback((language) => {
+    void formatLanguages([language])
+  }, [formatLanguages])
+
+  const handleReset = useCallback(() => {
+    const language = projectRef.current.language
+    if (!window.confirm(t(language, 'confirm.reset'))) return
+    updateProject(createDefaultProject(language))
+    setNotice(null)
+    setReveal(null)
+  }, [updateProject])
+
+  const handleOpenDiagnostic = useCallback((diagnostic) => {
+    if (!editorLanguages.includes(diagnostic.source)) return
+    updateProject((current) => ({
+      ...current,
+      activeEditor: diagnostic.source,
+    }))
+    setReveal(
+      Number.isInteger(diagnostic.from) && Number.isInteger(diagnostic.to)
+        ? {
+            source: diagnostic.source,
+            from: diagnostic.from,
+            to: diagnostic.to,
+          }
+        : null,
+    )
+  }, [updateProject])
+
+  const allDiagnostics = dedupeDiagnostics([
+    ...staticDiagnostics.html,
+    ...staticDiagnostics.css,
+    ...staticDiagnostics.javascript,
+    ...runtimeDiagnostics,
+  ], project.language)
 
   return (
     <div className="app-root">
       <header className="app-header">
-        <h1 className="app-title">JS Playground</h1>
-        <p className="app-subtitle">
-          Слева пишите JavaScript-код, справа — результат и логи.
-        </p>
+        <h1 className="app-title">{t(project.language, 'app.title')}</h1>
+        <Toolbar
+          language={project.language}
+          autoRun={project.autoRun}
+          saveStatus={saveStatus}
+          onRun={runProject}
+          onFormatAll={() => {
+            void formatLanguages(editorLanguages)
+          }}
+          onReset={handleReset}
+          onLanguageChange={(language) => {
+            updateProject((current) => ({ ...current, language }))
+          }}
+          onAutoRunChange={(autoRun) => {
+            updateProject((current) => ({ ...current, autoRun }))
+          }}
+        />
+        {notice && <p role="status">{t(project.language, notice)}</p>}
       </header>
 
       <main className="app-main">
-        <Editor code={code} onChange={setCode} onRun={runCode} />
-        <ResultPanel result={result} error={error} logs={logs} />
+        <EditorGrid
+          project={project}
+          diagnostics={allDiagnostics}
+          reveal={reveal}
+          activeEditor={project.activeEditor}
+          onActiveEditorChange={(activeEditor) => {
+            updateProject((current) => ({ ...current, activeEditor }))
+          }}
+          onCodeChange={handleCodeChange}
+          onDiagnosticsChange={handleDiagnosticsChange}
+          onFormat={handleFormat}
+          onRun={runProject}
+          labels={{
+            html: t(project.language, 'editor.html'),
+            css: t(project.language, 'editor.css'),
+            javascript: t(project.language, 'editor.javascript'),
+          }}
+        />
+        <div className="app-output">
+          <PreviewPane
+            run={run}
+            onEvent={handlePreviewEvent}
+            labels={{
+              title: t(project.language, 'preview.title'),
+              reload: t(project.language, 'preview.reload'),
+              openSeparate: t(project.language, 'preview.openSeparate'),
+            }}
+          />
+          <OutputPanel
+            language={project.language}
+            logs={logs}
+            diagnostics={allDiagnostics}
+            result={result}
+            onOpenDiagnostic={handleOpenDiagnostic}
+          />
+        </div>
       </main>
     </div>
   )

@@ -1,0 +1,301 @@
+import { EditorView } from '@codemirror/view'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App.jsx'
+import { t } from './i18n/i18n.js'
+import { createDefaultProject } from './project/defaultProject.js'
+import { STORAGE_KEY } from './project/projectStorage.js'
+
+if (!Range.prototype.getClientRects) {
+  Object.defineProperty(Range.prototype, 'getClientRects', { value: () => [] })
+}
+
+function seedProject(overrides = {}) {
+  const project = { ...createDefaultProject('en'), autoRun: false, ...overrides }
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
+  return project
+}
+
+function editorView(language) {
+  return EditorView.findFromDOM(
+    screen.getByLabelText(`${language.toUpperCase()} code editor`),
+  )
+}
+
+function replaceEditor(language, value) {
+  const view = editorView(language)
+  act(() => {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: value },
+    })
+  })
+}
+
+function dispatchPreviewMessage(frame, data) {
+  act(() => {
+    window.dispatchEvent(new MessageEvent('message', {
+      source: frame.contentWindow,
+      data,
+    }))
+  })
+}
+
+function acceptRun(frame) {
+  const postMessage = vi.spyOn(frame.contentWindow, 'postMessage')
+  dispatchPreviewMessage(frame, { channel: 'playground', type: 'ready' })
+  const runMessage = postMessage.mock.calls
+    .map(([message]) => message)
+    .find((message) => message.type === 'run')
+  expect(runMessage).toBeDefined()
+  return runMessage
+}
+
+function emitRunEvent(frame, run, details) {
+  dispatchPreviewMessage(frame, {
+    channel: 'playground',
+    runId: run.runId,
+    token: run.token,
+    ...details,
+  })
+}
+
+describe('App orchestration', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('prepares a manual run and displays real preview console, diagnostics, and result events', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({
+      html: '<main onclick="bad()"><script>bad()</script>Ready</main>',
+      javascript: 'const value = 2\nwhile (false) value += 1\nvalue + 3',
+    })
+    render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    const frame = screen.getByTitle('Preview')
+    expect(frame).not.toBe(emptyFrame)
+    const run = acceptRun(frame)
+    expect(run.html).toContain('<main>Ready</main>')
+    expect(run.html).not.toContain('onclick')
+    expect(run.html).not.toContain('<script')
+    expect(run.javascript).toContain(`if (${run.guardIdentifier}())`)
+    expect(run.javascript).toContain('return (value + 3)')
+
+    emitRunEvent(frame, run, {
+      type: 'console',
+      level: 'log',
+      args: ['same'],
+    })
+    emitRunEvent(frame, run, {
+      type: 'console',
+      level: 'log',
+      args: ['same'],
+    })
+    emitRunEvent(frame, run, {
+      type: 'runtime-error',
+      name: 'ReferenceError',
+      message: 'ReferenceError: user is not defined',
+      line: 2,
+      column: 1,
+      stack: null,
+    })
+    emitRunEvent(frame, run, {
+      type: 'result',
+      value: { answer: 5 },
+    })
+
+    const consolePanel = screen.getByRole('tabpanel', { name: 'Console' })
+    expect(within(consolePanel).getAllByRole('listitem')).toHaveLength(2)
+
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    expect(screen.getByText('Script elements must be moved to the JavaScript editor'))
+      .toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /user/ }))
+    expect(screen.getByRole('tab', { name: 'JavaScript' }))
+      .toHaveAttribute('aria-selected', 'true')
+    expect(editorView('javascript').state.selection.main.from).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    expect(JSON.parse(screen.getByRole('tabpanel', { name: 'Result' }).textContent))
+      .toEqual({ answer: 5 })
+  })
+
+  it('waits 600 ms after a code change before autorunning', () => {
+    seedProject({ autoRun: true })
+    render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+
+    replaceEditor('html', '<main>Changed</main>')
+    act(() => vi.advanceTimersByTime(599))
+    expect(screen.getByTitle('Preview')).toBe(emptyFrame)
+
+    act(() => vi.advanceTimersByTime(1))
+    const runFrame = screen.getByTitle('Preview')
+    expect(runFrame).not.toBe(emptyFrame)
+    expect(acceptRun(runFrame).html).toBe('<main>Changed</main>')
+  })
+
+  it('does not autorun code changes when autorun is disabled', () => {
+    seedProject({ autoRun: false })
+    render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+
+    replaceEditor('html', '<main>Changed</main>')
+    act(() => vi.advanceTimersByTime(1000))
+
+    expect(screen.getByTitle('Preview')).toBe(emptyFrame)
+  })
+
+  it('writes the latest versioned project after 300 ms', () => {
+    seedProject()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    render(<App />)
+
+    replaceEditor('css', 'body { color: purple; }')
+    act(() => vi.advanceTimersByTime(299))
+    expect(setItem).not.toHaveBeenCalled()
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(setItem).toHaveBeenCalledOnce()
+    const saved = JSON.parse(setItem.mock.calls[0][1])
+    expect(saved).toMatchObject({
+      version: 1,
+      css: 'body { color: purple; }',
+      language: 'en',
+    })
+    expect(screen.getByText(t('en', 'toolbar.saved'))).toBeInTheDocument()
+  })
+
+  it('clears runtime output on a new run and rejects stale run events', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ javascript: '2 + 3' })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const firstFrame = screen.getByTitle('Preview')
+    const firstRun = acceptRun(firstFrame)
+    emitRunEvent(firstFrame, firstRun, {
+      type: 'console',
+      level: 'log',
+      args: ['old log'],
+    })
+    emitRunEvent(firstFrame, firstRun, {
+      type: 'runtime-error',
+      name: 'Error',
+      message: 'old failure',
+      line: 1,
+      column: 1,
+      stack: null,
+    })
+    emitRunEvent(firstFrame, firstRun, { type: 'result', value: 5 })
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const secondFrame = screen.getByTitle('Preview')
+    expect(secondFrame).not.toBe(firstFrame)
+    acceptRun(secondFrame)
+
+    dispatchPreviewMessage(firstFrame, {
+      channel: 'playground',
+      type: 'console',
+      runId: firstRun.runId,
+      token: firstRun.token,
+      level: 'log',
+      args: ['stale log'],
+    })
+
+    expect(screen.getByRole('tabpanel', { name: 'Console' }))
+      .toHaveTextContent('No messages yet')
+    await user.click(screen.getByRole('tab', { name: 'Errors' }))
+    expect(screen.getByRole('tabpanel', { name: 'Errors' }))
+      .toHaveTextContent('No errors yet')
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    expect(screen.getByRole('tabpanel', { name: 'Result' }))
+      .toHaveTextContent('No result yet')
+  })
+
+  it('does not create a run when JavaScript parsing fails', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ javascript: 'const =' })
+    render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(screen.getByTitle('Preview')).toBe(emptyFrame)
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    expect(screen.getByRole('tabpanel', { name: /Errors/ }))
+      .not.toHaveTextContent('No errors yet')
+  })
+
+  it('formats the current editor and all editors while preserving invalid source on failure', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    seedProject({
+      html: '<main><span>x</span></main>',
+      css: 'body{color:red}',
+      javascript: 'const x={a:1}',
+    })
+    render(<App />)
+
+    await user.click(within(screen.getByRole('region', { name: 'HTML' }))
+      .getByRole('button', { name: 'Format' }))
+    await waitFor(() => {
+      expect(editorView('html').state.doc.toString()).toContain('\n')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Format all' }))
+    await waitFor(() => {
+      expect(editorView('css').state.doc.toString()).toBe('body {\n  color: red;\n}\n')
+      expect(editorView('javascript').state.doc.toString())
+        .toBe('const x = { a: 1 }\n')
+    })
+
+    const invalid = 'const ='
+    replaceEditor('javascript', invalid)
+    await user.click(within(screen.getByRole('region', { name: 'JavaScript' }))
+      .getByRole('button', { name: 'Format' }))
+    await waitFor(() => {
+      expect(screen.getByText(t('en', 'notice.formatFailed'))).toBeInTheDocument()
+    })
+    expect(editorView('javascript').state.doc.toString()).toBe(invalid)
+  })
+
+  it('resets localized defaults while preserving the selected language', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ language: 'ru', html: '<main>Custom</main>' })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.selectOptions(
+      screen.getByLabelText(t('ru', 'toolbar.language')),
+      'en',
+    )
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+    expect(screen.getByLabelText('Language')).toHaveValue('en')
+    expect(editorView('html').state.doc.toString()).toContain('Hello, Playground!')
+    expect(window.confirm).toHaveBeenCalledWith(t('en', 'confirm.reset'))
+  })
+
+  it('runs on Ctrl+Enter and removes the global listener on unmount', () => {
+    seedProject()
+    const view = render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+    expect(screen.getByTitle('Preview')).not.toBe(emptyFrame)
+
+    const removeEventListener = vi.spyOn(window, 'removeEventListener')
+    view.unmount()
+    expect(removeEventListener).toHaveBeenCalledWith('keydown', expect.any(Function))
+  })
+})
