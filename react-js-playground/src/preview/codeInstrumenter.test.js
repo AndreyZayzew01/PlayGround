@@ -8,6 +8,19 @@ describe('instrumentJavaScript', () => {
     expect(result.code).toContain('return (x + 3)')
   })
 
+  it('preserves loop guards nested inside the final expression', () => {
+    const result = instrumentJavaScript(
+      '(() => { while (true) {} })()',
+      '__guard',
+    )
+
+    expect(result.syntaxDiagnostics).toEqual([])
+    expect(result.code).toContain('return (')
+    expect(result.code).toContain(
+      "if (__guard()) { throw new Error('__PLAYGROUND_TIMEOUT__') }",
+    )
+  })
+
   it.each([
     'for (;;) {}',
     'for (const value of values) {}',

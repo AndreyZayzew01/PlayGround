@@ -14,6 +14,25 @@ function previewBootstrap() {
     }
   }
 
+  function readProperty(value, property) {
+    try {
+      return value[property]
+    } catch {
+      return undefined
+    }
+  }
+
+  function safeErrorMessage(error) {
+    if (
+      error !== null &&
+      (typeof error === 'object' || typeof error === 'function')
+    ) {
+      const message = readProperty(error, 'message')
+      if (typeof message !== 'undefined') return safeString(message)
+    }
+    return safeString(error)
+  }
+
   function describeNode(value) {
     if (value.nodeType === Node.DOCUMENT_NODE) return '#document'
     if (value.nodeType === Node.TEXT_NODE) {
@@ -74,10 +93,13 @@ function previewBootstrap() {
         }
 
         if (value instanceof Error) {
+          const name = readProperty(value, 'name')
+          const message = readProperty(value, 'message')
+          const stack = readProperty(value, 'stack')
           return {
-            name: safeString(value.name),
-            message: safeString(value.message),
-            stack: typeof value.stack === 'string' ? value.stack : null,
+            name: safeString(name ?? 'Error'),
+            message: safeString(message ?? value),
+            stack: typeof stack === 'string' ? stack : null,
           }
         }
 
@@ -88,7 +110,7 @@ function previewBootstrap() {
           try {
             result[key] = serialize(value[key], depth + 1, ancestors)
           } catch (error) {
-            result[key] = `[Thrown: ${safeString(error?.message ?? error)}]`
+            result[key] = `[Thrown: ${safeErrorMessage(error)}]`
           }
         }
         if (keys.length > MAX_ITEMS) {
@@ -99,18 +121,22 @@ function previewBootstrap() {
         ancestors.delete(value)
       }
     } catch (error) {
-      return `[Unserializable: ${safeString(error?.message ?? error)}]`
+      return `[Unserializable: ${safeErrorMessage(error)}]`
     }
   }
 
   function normalizeError(error, location = {}) {
-    const errorObject = error && typeof error === 'object' ? error : null
+    const message = safeErrorMessage(error)
+    if (message === '__PLAYGROUND_TIMEOUT__') return timeoutError()
+
+    const name = readProperty(error, 'name')
+    const stack = readProperty(error, 'stack')
     return {
       source: 'javascript',
       severity: 'error',
-      name: safeString(errorObject?.name || 'Error'),
-      message: safeString(errorObject?.message ?? error),
-      stack: typeof errorObject?.stack === 'string' ? errorObject.stack : null,
+      name: typeof name === 'string' && name ? name : 'Error',
+      message,
+      stack: typeof stack === 'string' ? stack : null,
       line: Number.isInteger(location.line) ? location.line : null,
       column: Number.isInteger(location.column) ? location.column : null,
     }
@@ -151,14 +177,19 @@ function previewBootstrap() {
   }
 
   window.addEventListener('error', (event) => {
-    post('runtime-error', normalizeError(event.error ?? event.message, {
-      line: event.lineno,
-      column: event.colno,
-    }))
+    post('runtime-error', normalizeError(
+      readProperty(event, 'error') ?? readProperty(event, 'message'),
+      {
+        line: readProperty(event, 'lineno'),
+        column: readProperty(event, 'colno'),
+      },
+    ))
   })
 
   window.addEventListener('unhandledrejection', (event) => {
-    post('unhandled-rejection', normalizeError(event.reason))
+    post('unhandled-rejection', normalizeError(
+      readProperty(event, 'reason'),
+    ))
   })
 
   function isRunPayload(data) {
@@ -196,12 +227,7 @@ function previewBootstrap() {
       const result = await execute(guard)
       post('result', { value: serialize(result) })
     } catch (error) {
-      post(
-        'runtime-error',
-        error?.message === '__PLAYGROUND_TIMEOUT__'
-          ? timeoutError()
-          : normalizeError(error),
-      )
+      post('runtime-error', normalizeError(error))
     } finally {
       post('complete')
     }

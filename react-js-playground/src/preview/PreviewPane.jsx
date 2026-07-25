@@ -1,51 +1,120 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import PropTypes from 'prop-types'
 import { isPreviewEvent } from './messageProtocol.js'
 import { PREVIEW_DOCUMENT } from './previewDocument.js'
+
+function createPreviewBridge() {
+  let isReady = false
+  let activeSession = null
+  let emitEvent = () => {}
+
+  function handleMessage(event) {
+    const session = activeSession
+    if (
+      !session ||
+      !isPreviewEvent(event, session.iframeWindow, session.run)
+    ) {
+      return
+    }
+
+    if (event.data.type === 'ready') {
+      if (session.hasDeliveredRun) return
+      if (session.run) {
+        session.hasDeliveredRun = true
+        session.iframeWindow.postMessage({
+          channel: 'playground',
+          type: 'run',
+          ...session.run,
+        }, '*')
+      }
+    }
+
+    emitEvent(event.data)
+  }
+
+  return {
+    setOnEvent(onEvent) {
+      emitEvent = onEvent
+    },
+    bindSession(session) {
+      activeSession = session
+    },
+    clearSession(run) {
+      if (activeSession?.run === run) activeSession = null
+    },
+    subscribe(notify) {
+      window.addEventListener('message', handleMessage)
+      isReady = true
+      notify()
+      return () => {
+        isReady = false
+        window.removeEventListener('message', handleMessage)
+      }
+    },
+    getSnapshot() {
+      return isReady
+    },
+    getServerSnapshot() {
+      return false
+    },
+  }
+}
 
 export function PreviewPane({
   run,
   onEvent,
   labels,
-  allowSeparate = true,
 }) {
-  const iframeRef = useRef(null)
-  const deliveredRunRef = useRef({ iframeWindow: null, runId: null })
+  const [bridge] = useState(createPreviewBridge)
+
+  useLayoutEffect(() => {
+    bridge.setOnEvent(onEvent)
+  }, [bridge, onEvent])
+
+  const isBridgeReady = useSyncExternalStore(
+    bridge.subscribe,
+    bridge.getSnapshot,
+    bridge.getServerSnapshot,
+  )
   const [frameGeneration, setFrameGeneration] = useState(0)
   const [isSeparateOpen, setIsSeparateOpen] = useState(false)
 
-  useEffect(() => {
-    function handleMessage(event) {
-      const iframeWindow = iframeRef.current?.contentWindow
-      if (!isPreviewEvent(event, iframeWindow, run)) return
-
-      if (event.data.type === 'ready') {
-        if (run) {
-          const deliveredRun = deliveredRunRef.current
-          if (
-            deliveredRun.iframeWindow === iframeWindow &&
-            deliveredRun.runId === run.runId
-          ) {
-            return
-          }
-          deliveredRunRef.current = { iframeWindow, runId: run.runId }
-          iframeWindow.postMessage({
-            channel: 'playground',
-            type: 'run',
-            ...run,
-          }, '*')
-        }
-      }
-
-      onEvent(event.data)
+  const bindIframe = useCallback((iframe) => {
+    if (!iframe) {
+      bridge.clearSession(run)
+      return
     }
 
-    window.addEventListener('message', handleMessage)
-    return () => window.removeEventListener('message', handleMessage)
-  }, [frameGeneration, onEvent, run])
+    bridge.bindSession({
+      iframe,
+      iframeWindow: iframe.contentWindow,
+      run,
+      hasDeliveredRun: false,
+    })
+  }, [bridge, run])
 
   return (
-    <section className="preview-pane">
+    <section
+      className={`preview-pane${isSeparateOpen ? ' preview-pane--fullscreen' : ''}`}
+      role={isSeparateOpen ? 'dialog' : undefined}
+      aria-modal={isSeparateOpen ? 'true' : undefined}
+      aria-label={
+        isSeparateOpen
+          ? (labels.openSeparate ?? 'Open separately')
+          : undefined
+      }
+      style={isSeparateOpen ? {
+        position: 'fixed',
+        inset: '0',
+        zIndex: 1000,
+        background: '#fff',
+      } : undefined}
+    >
       <header className="preview-pane__header">
         <h2>{labels.title}</h2>
         <div className="preview-pane__controls">
@@ -55,49 +124,25 @@ export function PreviewPane({
           >
             {labels.reload}
           </button>
-          {allowSeparate && (
-            <button type="button" onClick={() => setIsSeparateOpen(true)}>
-              {labels.openSeparate ?? 'Open separately'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setIsSeparateOpen((isOpen) => !isOpen)}
+          >
+            {isSeparateOpen
+              ? (labels.close ?? 'Close')
+              : (labels.openSeparate ?? 'Open separately')}
+          </button>
         </div>
       </header>
 
-      <div key={frameGeneration} className="preview-pane__frame-generation">
-        <iframe
-          key={run?.runId || 'empty'}
-          ref={iframeRef}
-          title={labels.title}
-          sandbox="allow-scripts"
-          srcDoc={PREVIEW_DOCUMENT}
-        />
-      </div>
-
-      {isSeparateOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={labels.openSeparate ?? 'Open separately'}
-          className="preview-pane__modal"
-          style={{
-            position: 'fixed',
-            inset: '0',
-            zIndex: 1000,
-            background: '#fff',
-          }}
-        >
-          <button
-            type="button"
-            className="preview-pane__modal-close"
-            onClick={() => setIsSeparateOpen(false)}
-          >
-            {labels.close ?? 'Close'}
-          </button>
-          <PreviewPane
-            run={run}
-            onEvent={onEvent}
-            labels={labels}
-            allowSeparate={false}
+      {isBridgeReady && (
+        <div key={frameGeneration} className="preview-pane__frame-generation">
+          <iframe
+            key={run?.runId || 'empty'}
+            ref={bindIframe}
+            title={labels.title}
+            sandbox="allow-scripts"
+            srcDoc={PREVIEW_DOCUMENT}
           />
         </div>
       )}
@@ -122,5 +167,4 @@ PreviewPane.propTypes = {
     openSeparate: PropTypes.string,
     close: PropTypes.string,
   }).isRequired,
-  allowSeparate: PropTypes.bool,
 }

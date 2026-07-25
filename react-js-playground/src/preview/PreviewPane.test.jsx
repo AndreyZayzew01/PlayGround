@@ -25,6 +25,32 @@ function dispatchPreviewMessage(source, data) {
 }
 
 describe('PreviewPane', () => {
+  it('installs the message listener before creating the iframe', () => {
+    const order = []
+    const originalAddEventListener = window.addEventListener
+    const originalCreateElement = document.createElement
+    const addEventListener = vi
+      .spyOn(window, 'addEventListener')
+      .mockImplementation(function (type, listener, options) {
+        if (type === 'message') order.push('listener')
+        return originalAddEventListener.call(this, type, listener, options)
+      })
+    const createElement = vi
+      .spyOn(document, 'createElement')
+      .mockImplementation(function (tagName, options) {
+        if (tagName === 'iframe') order.push('iframe')
+        return originalCreateElement.call(this, tagName, options)
+      })
+
+    try {
+      render(<PreviewPane run={run} onEvent={vi.fn()} labels={labels} />)
+      expect(order.indexOf('listener')).toBeLessThan(order.indexOf('iframe'))
+    } finally {
+      addEventListener.mockRestore()
+      createElement.mockRestore()
+    }
+  })
+
   it('renders a constant script-only sandbox without embedding the run', () => {
     render(<PreviewPane run={run} onEvent={vi.fn()} labels={labels} />)
     const frame = screen.getByTitle('Preview')
@@ -90,6 +116,50 @@ describe('PreviewPane', () => {
     expect(secondOnEvent).not.toHaveBeenCalled()
   })
 
+  it('binds an immediate ready after a run change to the new frame and run', () => {
+    let installedHandler = null
+    const originalAddEventListener = window.addEventListener
+    const addEventListener = vi
+      .spyOn(window, 'addEventListener')
+      .mockImplementation(function (type, listener, options) {
+        if (type === 'message' && installedHandler === null) {
+          installedHandler = listener
+        }
+        return originalAddEventListener.call(this, type, listener, options)
+      })
+    const nextRun = {
+      ...run,
+      runId: 'run-2',
+      token: 'token-2',
+      html: '<main>Second run</main>',
+    }
+
+    try {
+      const view = render(
+        <PreviewPane run={run} onEvent={vi.fn()} labels={labels} />,
+      )
+      view.rerender(
+        <PreviewPane run={nextRun} onEvent={vi.fn()} labels={labels} />,
+      )
+      const frameWindow = screen.getByTitle('Preview').contentWindow
+      const postMessage = vi.spyOn(frameWindow, 'postMessage')
+
+      installedHandler(new MessageEvent('message', {
+        source: frameWindow,
+        data: { channel: 'playground', type: 'ready' },
+      }))
+
+      expect(postMessage).toHaveBeenCalledTimes(1)
+      expect(postMessage).toHaveBeenCalledWith({
+        channel: 'playground',
+        type: 'run',
+        ...nextRun,
+      }, '*')
+    } finally {
+      addEventListener.mockRestore()
+    }
+  })
+
   it('rejects forged and stale messages', () => {
     const onEvent = vi.fn()
     render(<PreviewPane run={run} onEvent={onEvent} labels={labels} />)
@@ -140,9 +210,11 @@ describe('PreviewPane', () => {
     expect(reloadedFrame).toHaveAttribute('sandbox', 'allow-scripts')
   })
 
-  it('opens and closes a full-screen sandboxed modal without a browser tab', () => {
+  it('fullscreens the existing iframe without a second execution stream', () => {
     const open = vi.spyOn(window, 'open')
     render(<PreviewPane run={run} onEvent={vi.fn()} labels={labels} />)
+    const frame = screen.getByTitle('Preview')
+    expect(screen.getAllByTitle('Preview')).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: 'Open separately' }))
 
@@ -151,14 +223,15 @@ describe('PreviewPane', () => {
       position: 'fixed',
       inset: '0',
     })
-    const frames = screen.getAllByTitle('Preview')
-    expect(frames).toHaveLength(2)
-    for (const frame of frames) {
-      expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
-    }
+    expect(screen.getAllByTitle('Preview')).toHaveLength(1)
+    expect(screen.getByTitle('Preview')).toBe(frame)
+    expect(dialog).toContainElement(frame)
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts')
     expect(open).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getAllByTitle('Preview')).toHaveLength(1)
+    expect(screen.getByTitle('Preview')).toBe(frame)
   })
 })

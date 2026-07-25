@@ -1,5 +1,56 @@
-import { describe, expect, it } from 'vitest'
+import { JSDOM, VirtualConsole } from 'jsdom'
+import { afterEach, describe, expect, it } from 'vitest'
 import { PREVIEW_DOCUMENT } from './previewDocument.js'
+
+const openPreviewDocuments = []
+
+const baseRun = {
+  channel: 'playground',
+  type: 'run',
+  runId: 'run-1',
+  token: 'token-1',
+  html: '<main id="preview-node">Ready</main>',
+  css: 'main { color: green; }',
+  javascript: 'return 5',
+  guardIdentifier: '__playgroundGuard_test',
+  timeoutMs: 2000,
+}
+
+function createPreviewDocument() {
+  const messages = []
+  const document = new JSDOM(PREVIEW_DOCUMENT, {
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    virtualConsole: new VirtualConsole(),
+    beforeParse(window) {
+      window.postMessage = (data) => messages.push(data)
+    },
+  })
+  openPreviewDocuments.push(document)
+  return { document, messages }
+}
+
+function deliverRun(document, run = baseRun) {
+  document.window.dispatchEvent(new document.window.MessageEvent('message', {
+    source: document.window,
+    data: run,
+  }))
+}
+
+async function waitForMessage(messages, predicate) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const message = messages.find(predicate)
+    if (message) return message
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  throw new Error('Timed out waiting for preview message')
+}
+
+afterEach(() => {
+  for (const document of openPreviewDocuments.splice(0)) {
+    document.window.close()
+  }
+})
 
 describe('PREVIEW_DOCUMENT', () => {
   it('contains only the controlled bootstrap contract', () => {
@@ -56,10 +107,179 @@ describe('PREVIEW_DOCUMENT', () => {
   })
 
   it('converts timeout failures without exposing the guard identifier', () => {
-    expect(PREVIEW_DOCUMENT).toContain("error?.message === '__PLAYGROUND_TIMEOUT__'")
+    expect(PREVIEW_DOCUMENT).toContain(
+      "if (message === '__PLAYGROUND_TIMEOUT__') return timeoutError()",
+    )
     expect(PREVIEW_DOCUMENT).toContain("name: 'TimeoutError'")
     expect(PREVIEW_DOCUMENT).toContain("message: '__PLAYGROUND_TIMEOUT__'")
     expect(PREVIEW_DOCUMENT).toContain('stack: null')
     expect(PREVIEW_DOCUMENT).not.toContain('guardIdentifier: payload.guardIdentifier')
+  })
+
+  it('runs once and emits bounded console, result, and completion messages', async () => {
+    const { document, messages } = createPreviewDocument()
+    const javascript = `
+      const circular = {}
+      circular.self = circular
+      console.log(
+        function named() {},
+        document.body,
+        circular,
+        Array.from({ length: 105 }, (_, index) => index),
+      )
+      return { nested: { one: { two: { three: { four: true } } } } }
+    `
+
+    deliverRun(document, { ...baseRun, javascript })
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(messages.map(({ type }) => type)).toEqual([
+      'ready',
+      'console',
+      'result',
+      'complete',
+    ])
+    expect(document.window.document.body.innerHTML).toBe(
+      '<main id="preview-node">Ready</main>',
+    )
+    expect(
+      document.window.document.getElementById('playground-style').textContent,
+    ).toBe(baseRun.css)
+
+    const consoleMessage = messages.find(({ type }) => type === 'console')
+    expect(consoleMessage.args[0]).toBe('[Function named]')
+    expect(consoleMessage.args[1]).toBe('<body>')
+    expect(consoleMessage.args[2]).toEqual({ self: '[Circular]' })
+    expect(consoleMessage.args[3]).toHaveLength(100)
+    expect(consoleMessage.args[3].at(-1)).toBe('[... 6 more items]')
+    expect(messages.find(({ type }) => type === 'result').value).toEqual({
+      nested: { one: { two: { three: '[Max Depth]' } } },
+    })
+
+    const messageCount = messages.length
+    deliverRun(document, {
+      ...baseRun,
+      runId: 'run-2',
+      token: 'token-2',
+      html: '<p>Second run</p>',
+      javascript: 'return "second run"',
+    })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(messages).toHaveLength(messageCount)
+    expect(document.window.document.body.innerHTML).toContain('preview-node')
+  })
+
+  it('normalizes a top-level timeout and still completes', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      timeoutMs: 1,
+      javascript: `
+        while (true) {
+          if (__playgroundGuard_test()) {
+            throw new Error('__PLAYGROUND_TIMEOUT__')
+          }
+        }
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'runtime-error',
+    )
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'TimeoutError',
+      message: '__PLAYGROUND_TIMEOUT__',
+      stack: null,
+    }))
+    expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
+    expect(messages.filter(({ type }) => type === 'runtime-error')).toHaveLength(1)
+    expect(messages.filter(({ type }) => type === 'complete')).toHaveLength(1)
+  })
+
+  it.each([
+    ['thrown', 'throw hostile'],
+    ['rejected', 'await Promise.reject(hostile)'],
+  ])('serializes a hostile %s value without a secondary failure', async (
+    _label,
+    failure,
+  ) => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        const hostile = new Proxy({}, {
+          get() { throw new Error('hostile getter') },
+        })
+        ${failure}
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'runtime-error',
+    )
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'Error',
+      message: '[Unserializable value]',
+      stack: null,
+    }))
+    expect(messages.filter(({ type }) => type === 'runtime-error')).toHaveLength(1)
+    expect(messages.filter(({ type }) => type === 'complete')).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      'timer error',
+      'runtime-error',
+      `setTimeout(() => {
+        throw new Error('__PLAYGROUND_TIMEOUT__')
+      }, 0)`,
+    ],
+    [
+      'global error',
+      'runtime-error',
+      `window.dispatchEvent(new ErrorEvent('error', {
+        error: new Error('__PLAYGROUND_TIMEOUT__'),
+        message: '__PLAYGROUND_TIMEOUT__',
+      }))`,
+    ],
+    [
+      'unhandled rejection',
+      'unhandled-rejection',
+      `const rejection = new Event('unhandledrejection')
+      Object.defineProperty(rejection, 'reason', {
+        value: new Error('__PLAYGROUND_TIMEOUT__'),
+      })
+      window.dispatchEvent(rejection)`,
+    ],
+  ])('normalizes a deferred timeout from %s', async (
+    _label,
+    eventType,
+    scheduleFailure,
+  ) => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `${scheduleFailure}\nreturn 'scheduled'`,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === eventType,
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'TimeoutError',
+      message: '__PLAYGROUND_TIMEOUT__',
+      stack: null,
+    }))
+    expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
+    expect(messages.filter(({ type }) => type === eventType)).toHaveLength(1)
   })
 })

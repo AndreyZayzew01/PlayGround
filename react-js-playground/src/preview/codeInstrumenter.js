@@ -52,11 +52,8 @@ export function instrumentJavaScript(source, guardIdentifier) {
 
   const finalNode = ast.body.at(-1)
   if (finalNode?.type === 'ExpressionStatement') {
-    output.overwrite(
-      finalNode.start,
-      finalNode.end,
-      `return (${source.slice(finalNode.expression.start, finalNode.expression.end)})`,
-    )
+    output.appendLeft(finalNode.expression.start, 'return (')
+    output.appendRight(finalNode.expression.end, ')')
   }
 
   return { code: output.toString(), syntaxDiagnostics: [] }
