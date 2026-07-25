@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CodeEditor, formatSource } from './CodeEditor.jsx'
 
 if (!Range.prototype.getClientRects) {
@@ -18,6 +18,10 @@ describe('CodeEditor', () => {
     onFormat: vi.fn(),
     onRun: vi.fn(),
   }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('formats JavaScript with Prettier', async () => {
     await expect(formatSource('javascript', 'const x={a:1}'))
@@ -74,6 +78,69 @@ describe('CodeEditor', () => {
     await waitFor(() => {
       expect(scrollIntoView).toHaveBeenCalledWith(8, { y: 'center' })
     })
-    scrollIntoView.mockRestore()
+  })
+
+  it.each([
+    ['null offsets', { source: 'css', from: null, to: null }],
+    ['unpositioned reveal', { source: 'css' }],
+    ['negative offsets', { source: 'css', from: -1, to: 2 }],
+    ['inverted offsets', { source: 'css', from: 8, to: 3 }],
+    ['offsets beyond the document', { source: 'css', from: 3, to: 100 }],
+  ])('ignores a reveal with %s', (_, reveal) => {
+    const scrollIntoView = vi.spyOn(EditorView, 'scrollIntoView')
+    render(
+      <CodeEditor
+        {...props}
+        language="css"
+        value=".card { color: red; }"
+        reveal={reveal}
+      />,
+    )
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['null offsets', { from: null, to: null }],
+    ['unpositioned diagnostics', {}],
+    ['negative offsets', { from: -1, to: 2 }],
+    ['inverted offsets', { from: 8, to: 3 }],
+    ['offsets beyond the document', { from: 3, to: 100 }],
+  ])('removes a lint marker for diagnostics with %s', async (_, range) => {
+    const value = 'const value = 1'
+    const validDiagnostic = {
+      source: 'javascript',
+      severity: 'error',
+      message: 'Example error',
+      from: 0,
+      to: 5,
+    }
+    const { rerender } = render(
+      <CodeEditor {...props} language="javascript" value={value} diagnostics={[validDiagnostic]} />,
+    )
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).toBeInTheDocument()
+    })
+
+    rerender(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value={value}
+        diagnostics={[
+          {
+            source: 'javascript',
+            severity: 'error',
+            message: 'Example error',
+            ...range,
+          },
+        ]}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).not.toBeInTheDocument()
+    })
   })
 })

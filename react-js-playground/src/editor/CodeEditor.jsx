@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { forceLinting } from '@codemirror/lint'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import prettier from 'prettier/standalone'
@@ -7,7 +6,12 @@ import babelPlugin from 'prettier/plugins/babel'
 import estreePlugin from 'prettier/plugins/estree'
 import htmlPlugin from 'prettier/plugins/html'
 import postcssPlugin from 'prettier/plugins/postcss'
-import { collectSyntaxDiagnostics, editorExtensions } from './editorExtensions.js'
+import {
+  collectSyntaxDiagnostics,
+  diagnosticsChangedEffect,
+  editorExtensions,
+  isValidDiagnosticRange,
+} from './editorExtensions.js'
 
 const formats = {
   html: { parser: 'html', plugins: [htmlPlugin] },
@@ -74,18 +78,18 @@ export function CodeEditor({
   }, [value])
 
   useEffect(() => {
-    if (viewRef.current) forceLinting(viewRef.current)
+    if (viewRef.current) viewRef.current.dispatch({ effects: diagnosticsChangedEffect.of(null) })
   }, [diagnostics])
 
   useEffect(() => {
     const view = viewRef.current
-    if (!view || reveal?.source !== language) return
+    if (!view || reveal?.source !== language || !isValidDiagnosticRange(reveal, view.state.doc.length)) {
+      return
+    }
 
-    const from = Math.max(0, Math.min(reveal.from, view.state.doc.length))
-    const to = Math.max(from, Math.min(reveal.to, view.state.doc.length))
     view.dispatch({
-      selection: { anchor: from, head: to },
-      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+      selection: { anchor: reveal.from, head: reveal.to },
+      effects: EditorView.scrollIntoView(reveal.from, { y: 'center' }),
     })
   }, [language, reveal])
 

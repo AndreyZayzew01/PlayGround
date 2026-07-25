@@ -3,6 +3,7 @@ import { html } from '@codemirror/lang-html'
 import { javascript } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
 import { lintGutter, linter } from '@codemirror/lint'
+import { StateEffect } from '@codemirror/state'
 import { keymap, EditorView } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -13,6 +14,18 @@ const languageExtensions = {
   html: html(),
   css: css(),
   javascript: javascript(),
+}
+
+export const diagnosticsChangedEffect = StateEffect.define()
+
+export function isValidDiagnosticRange(diagnostic, documentLength) {
+  return Number.isInteger(documentLength) &&
+    documentLength >= 0 &&
+    Number.isInteger(diagnostic?.from) &&
+    Number.isInteger(diagnostic?.to) &&
+    diagnostic.from >= 0 &&
+    diagnostic.from <= diagnostic.to &&
+    diagnostic.to <= documentLength
 }
 
 export function collectSyntaxDiagnostics(state, language) {
@@ -44,8 +57,7 @@ function lintDiagnostics(state, language, diagnostics) {
   const displayedDiagnostics = [...parserDiagnostics, ...diagnostics]
     .filter((diagnostic) =>
       diagnostic.source === language &&
-      Number.isInteger(diagnostic.from) &&
-      Number.isInteger(diagnostic.to))
+      isValidDiagnosticRange(diagnostic, state.doc.length))
   const seen = new Set()
 
   return displayedDiagnostics.filter((diagnostic) => {
@@ -71,7 +83,11 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     languageExtensions[language],
     oneDark,
     lintGutter(),
-    linter((view) => lintDiagnostics(view.state, language, callbacksRef.current.diagnostics), { delay: 0 }),
+    linter((view) => lintDiagnostics(view.state, language, callbacksRef.current.diagnostics), {
+      delay: 0,
+      needsRefresh: (update) => update.transactions.some((transaction) =>
+        transaction.effects.some((effect) => effect.is(diagnosticsChangedEffect))),
+    }),
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return
 
