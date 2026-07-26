@@ -10,6 +10,7 @@ function explain(input, language) {
   if (input.code === 'html.inlineHandler') {
     return t(language, 'diagnostic.inlineHandler', input.variables)
   }
+  if (input.code === 'runtime.timeout') return t(language, 'diagnostic.timeout')
   const normalized = cleanMessage(input.message)
   const referenceMatch = normalized.match(referencePattern)
   if (referenceMatch) {

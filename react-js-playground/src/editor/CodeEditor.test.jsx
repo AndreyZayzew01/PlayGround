@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CodeEditor, formatSource } from './CodeEditor.jsx'
 
@@ -32,6 +32,29 @@ describe('CodeEditor', () => {
     render(<CodeEditor {...props} />)
 
     expect(screen.getByLabelText('HTML code editor')).toBeInTheDocument()
+  })
+
+  it('runs the project with Ctrl+Enter instead of inserting a blank line', () => {
+    const onChange = vi.fn()
+    const onRun = vi.fn()
+    render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value="2 + 3"
+        onChange={onChange}
+        onRun={onRun}
+      />,
+    )
+
+    fireEvent.keyDown(screen.getByLabelText('JAVASCRIPT code editor'), {
+      key: 'Enter',
+      code: 'Enter',
+      ctrlKey: true,
+    })
+
+    expect(onRun).toHaveBeenCalledOnce()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('reports parser diagnostics with positioned source information', async () => {

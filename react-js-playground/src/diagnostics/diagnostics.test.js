@@ -14,6 +14,21 @@ describe('diagnostics', () => {
     expect(item.message).toBe('ReferenceError: user is not defined')
   })
 
+  it('localizes a structured timeout without exposing the internal marker', () => {
+    const item = normalizeDiagnostic({
+      code: 'runtime.timeout',
+      source: 'javascript',
+      severity: 'error',
+      message: 'Execution timed out',
+    }, 'ru')
+
+    expect(item.explanation).toBe(
+      'Выполнение остановлено: возможно, в коде бесконечный цикл',
+    )
+    expect(item.message).toBe('Execution timed out')
+    expect(JSON.stringify(item)).not.toContain('__PLAYGROUND_TIMEOUT__')
+  })
+
   it('deduplicates by normalized message and location', () => {
     const repeated = {
       source: 'runtime',

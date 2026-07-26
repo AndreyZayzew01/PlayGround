@@ -111,7 +111,8 @@ describe('PREVIEW_DOCUMENT', () => {
       "if (message === '__PLAYGROUND_TIMEOUT__') return timeoutError()",
     )
     expect(PREVIEW_DOCUMENT).toContain("name: 'TimeoutError'")
-    expect(PREVIEW_DOCUMENT).toContain("message: '__PLAYGROUND_TIMEOUT__'")
+    expect(PREVIEW_DOCUMENT).toContain("code: 'runtime.timeout'")
+    expect(PREVIEW_DOCUMENT).toContain("message: 'Execution timed out'")
     expect(PREVIEW_DOCUMENT).toContain('stack: null')
     expect(PREVIEW_DOCUMENT).not.toContain('guardIdentifier: payload.guardIdentifier')
   })
@@ -215,9 +216,11 @@ describe('PREVIEW_DOCUMENT', () => {
 
     expect(error).toEqual(expect.objectContaining({
       name: 'TimeoutError',
-      message: '__PLAYGROUND_TIMEOUT__',
+      code: 'runtime.timeout',
+      message: 'Execution timed out',
       stack: null,
     }))
+    expect(JSON.stringify(error)).not.toContain('__PLAYGROUND_TIMEOUT__')
     expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
     expect(messages.filter(({ type }) => type === 'runtime-error')).toHaveLength(1)
     expect(messages.filter(({ type }) => type === 'complete')).toHaveLength(1)
@@ -299,9 +302,11 @@ describe('PREVIEW_DOCUMENT', () => {
 
     expect(error).toEqual(expect.objectContaining({
       name: 'TimeoutError',
-      message: '__PLAYGROUND_TIMEOUT__',
+      code: 'runtime.timeout',
+      message: 'Execution timed out',
       stack: null,
     }))
+    expect(JSON.stringify(error)).not.toContain('__PLAYGROUND_TIMEOUT__')
     expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
     expect(messages.filter(({ type }) => type === eventType)).toHaveLength(1)
   })

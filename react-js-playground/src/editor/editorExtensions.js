@@ -3,7 +3,7 @@ import { html } from '@codemirror/lang-html'
 import { javascript } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
 import { lintGutter, linter } from '@codemirror/lint'
-import { StateEffect } from '@codemirror/state'
+import { Prec, StateEffect } from '@codemirror/state'
 import { keymap, EditorView } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -97,7 +97,7 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
         callbacksRef.current.onChange(update.state.doc.toString())
       }
     }),
-    keymap.of([
+    Prec.highest(keymap.of([
       {
         key: 'Mod-Shift-f',
         run: () => {
@@ -112,7 +112,7 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
           return true
         },
       },
-    ]),
+    ])),
     EditorView.contentAttributes.of({ 'aria-label': `${language.toUpperCase()} code editor` }),
   ]
 }
