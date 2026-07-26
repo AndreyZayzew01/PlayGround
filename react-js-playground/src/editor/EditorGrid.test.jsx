@@ -18,6 +18,12 @@ const props = {
     css: 'CSS',
     javascript: 'JavaScript',
     format: 'Format source',
+    group: 'Editors',
+    errors: {
+      html: 'HTML errors',
+      css: 'CSS errors',
+      javascript: 'JavaScript errors',
+    },
   },
 }
 
@@ -75,5 +81,26 @@ describe('EditorGrid', () => {
       .toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Format' }))
       .not.toBeInTheDocument()
+  })
+
+  it('uses localized editor group and error-count labels', () => {
+    render(
+      <EditorGrid
+        {...props}
+        labels={{
+          ...props.labels,
+          group: 'Редакторы',
+          errors: {
+            html: 'Ошибки в HTML',
+            css: 'Ошибки в CSS',
+            javascript: 'Ошибки в JavaScript',
+          },
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('tablist', { name: 'Редакторы' }))
+      .toBeInTheDocument()
+    expect(screen.getByLabelText('Ошибки в CSS')).toHaveTextContent('0')
   })
 })

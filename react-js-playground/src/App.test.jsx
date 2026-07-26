@@ -394,6 +394,54 @@ describe('App orchestration', () => {
     expect(screen.getByText(t('en', 'notice.formatFailed'))).toBeInTheDocument()
   })
 
+  it('invalidates a pending formatting failure after a code edit', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const pending = deferred()
+    vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => pending.promise)
+    seedProject({ html: '<main>first</main>' })
+    render(<App />)
+    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+      .getByRole('button', { name: 'Format' })
+
+    await user.click(formatButton)
+    replaceEditor('html', '<main>edited</main>')
+    await act(async () => {
+      pending.reject(new Error('stale failure'))
+      await pending.promise.catch(() => {})
+    })
+
+    expect(editorView('html').state.doc.toString()).toBe('<main>edited</main>')
+    expect(screen.queryByText(t('en', 'notice.formatFailed')))
+      .not.toBeInTheDocument()
+  })
+
+  it('invalidates a pending formatting success after reset', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const pending = deferred()
+    const defaultHtml = createDefaultProject('en').html
+    vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => pending.promise)
+    seedProject({ html: defaultHtml })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+      .getByRole('button', { name: 'Format' })
+
+    await user.click(formatButton)
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    await act(async () => {
+      pending.resolve('<main>stale formatted source</main>\n')
+      await pending.promise
+    })
+
+    expect(editorView('html').state.doc.toString()).toBe(defaultHtml)
+    expect(screen.queryByText(t('en', 'notice.formatFailed')))
+      .not.toBeInTheDocument()
+  })
+
   it('resets localized defaults while preserving the selected language', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ language: 'ru', html: '<main>Custom</main>' })
@@ -424,6 +472,17 @@ describe('App orchestration', () => {
       name: t('ru', 'preview.openSeparate'),
     })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Закрыть' })).toBeInTheDocument()
+  })
+
+  it('uses localized accessible labels for editor and output groups', () => {
+    seedProject({ language: 'ru' })
+    render(<App />)
+
+    expect(screen.getByRole('tablist', { name: 'Редакторы' }))
+      .toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: 'Вывод' }))
+      .toBeInTheDocument()
+    expect(screen.getByLabelText('Ошибки в CSS')).toHaveTextContent('0')
   })
 
   it.each(['button', 'shortcut'])(

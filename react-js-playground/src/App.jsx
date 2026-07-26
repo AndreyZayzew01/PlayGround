@@ -207,6 +207,7 @@ function App() {
   }, [])
 
   const handleCodeChange = useCallback((language, value) => {
+    formatGenerationRef.current += 1
     updateProject((current) => ({ ...current, [language]: value }))
   }, [updateProject])
 
@@ -248,6 +249,7 @@ function App() {
   const handleReset = useCallback(() => {
     const language = projectRef.current.language
     if (!window.confirm(t(language, 'confirm.reset'))) return
+    formatGenerationRef.current += 1
     updateProject(createDefaultProject(language))
     setNotice(null)
     setReveal(null)
@@ -318,6 +320,18 @@ function App() {
             css: t(project.language, 'editor.css'),
             javascript: t(project.language, 'editor.javascript'),
             format: t(project.language, 'editor.format'),
+            group: t(project.language, 'editor.group'),
+            errors: {
+              html: t(project.language, 'editor.errors', {
+                language: t(project.language, 'editor.html'),
+              }),
+              css: t(project.language, 'editor.errors', {
+                language: t(project.language, 'editor.css'),
+              }),
+              javascript: t(project.language, 'editor.errors', {
+                language: t(project.language, 'editor.javascript'),
+              }),
+            },
           }}
         />
         <div className="app-output">
@@ -333,6 +347,7 @@ function App() {
           />
           <OutputPanel
             language={project.language}
+            groupLabel={t(project.language, 'output.group')}
             logs={logs}
             diagnostics={allDiagnostics}
             result={result}

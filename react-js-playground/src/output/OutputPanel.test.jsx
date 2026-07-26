@@ -22,6 +22,7 @@ describe('OutputPanel', () => {
     render(
       <OutputPanel
         language="ru"
+        groupLabel="Вывод"
         logs={[]}
         diagnostics={[diagnostic]}
         result={null}
@@ -43,6 +44,7 @@ describe('OutputPanel', () => {
     render(
       <OutputPanel
         language="en"
+        groupLabel="Output"
         logs={[
           { level: 'log', args: ['same'] },
           { level: 'warn', args: ['middle', { value: 2 }] },
@@ -64,6 +66,7 @@ describe('OutputPanel', () => {
     render(
       <OutputPanel
         language="en"
+        groupLabel="Output"
         logs={[]}
         diagnostics={[]}
         result={{ total: 5 }}
@@ -92,6 +95,7 @@ describe('OutputPanel', () => {
     render(
       <OutputPanel
         language="en"
+        groupLabel="Output"
         logs={[]}
         diagnostics={[]}
         result={result}
@@ -110,6 +114,7 @@ describe('OutputPanel', () => {
     render(
       <OutputPanel
         language="en"
+        groupLabel="Output"
         logs={[]}
         diagnostics={[]}
         result={null}
@@ -139,5 +144,21 @@ describe('OutputPanel', () => {
     expect(errorsTab).toHaveAttribute('aria-selected', 'true')
     expect(consoleTab).toHaveAttribute('tabindex', '-1')
     expect(errorsTab).toHaveAttribute('tabindex', '0')
+  })
+
+  it('uses the provided localized output group label', () => {
+    render(
+      <OutputPanel
+        language="ru"
+        groupLabel="Вывод"
+        logs={[]}
+        diagnostics={[]}
+        result={null}
+        onOpenDiagnostic={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('tablist', { name: 'Вывод' }))
+      .toBeInTheDocument()
   })
 })

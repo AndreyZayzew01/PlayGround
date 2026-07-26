@@ -84,6 +84,7 @@ function formatResultValue(value, indentation = 0, ancestors = new WeakSet()) {
 
 export function OutputPanel({
   language,
+  groupLabel,
   logs,
   diagnostics,
   result,
@@ -112,7 +113,7 @@ export function OutputPanel({
 
   return (
     <section className="output-panel">
-      <div role="tablist" aria-label="Output">
+      <div role="tablist" aria-label={groupLabel}>
         {tabs.map((tab, index) => (
           <button
             key={tab}

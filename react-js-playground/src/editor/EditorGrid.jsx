@@ -16,7 +16,7 @@ export function EditorGrid({
 }) {
   return (
     <div className="editor-grid">
-      <div className="editor-grid__tabs" role="tablist" aria-label="Editors">
+      <div className="editor-grid__tabs" role="tablist" aria-label={labels.group}>
         {editorLanguages.map((language) => (
           <button
             key={language}
@@ -47,7 +47,7 @@ export function EditorGrid({
           >
             <header>
               <h2>{labels[language]}</h2>
-              <span aria-label={`${labels[language]} errors`}>{errorCount}</span>
+              <span aria-label={labels.errors[language]}>{errorCount}</span>
               <button type="button" onClick={() => onFormat(language)}>
                 {labels.format}
               </button>
