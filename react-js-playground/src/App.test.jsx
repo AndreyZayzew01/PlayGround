@@ -42,6 +42,16 @@ function dispatchPreviewMessage(frame, data) {
   })
 }
 
+function dispatchPointerEvent(element, type, init) {
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    button: init.button ?? 0,
+    clientY: init.clientY,
+  })
+  Object.defineProperty(event, 'pointerId', { value: init.pointerId })
+  fireEvent(element, event)
+}
+
 function acceptRun(frame) {
   const postMessage = vi.spyOn(frame.contentWindow, 'postMessage')
   dispatchPreviewMessage(frame, { channel: 'playground', type: 'ready' })
@@ -184,6 +194,65 @@ describe('App orchestration', () => {
       language: 'en',
     })
     expect(screen.getByText(t('en', 'toolbar.saved'))).toBeInTheDocument()
+  })
+
+  it('exposes a horizontal separator and adjusts the split with the keyboard', () => {
+    seedProject({ splitRatio: 55 })
+    render(<App />)
+    const separator = screen.getByRole('separator')
+
+    expect(separator).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(separator).toHaveAttribute('aria-valuemin', '30')
+    expect(separator).toHaveAttribute('aria-valuemax', '75')
+    expect(separator).toHaveAttribute('aria-valuenow', '55')
+    expect(separator.parentElement).toHaveStyle({ '--editor-ratio': '55%' })
+
+    fireEvent.keyDown(separator, { key: 'ArrowUp' })
+    expect(separator).toHaveAttribute('aria-valuenow', '53')
+    expect(separator.parentElement).toHaveStyle({ '--editor-ratio': '53%' })
+
+    fireEvent.keyDown(separator, { key: 'ArrowDown' })
+    expect(separator).toHaveAttribute('aria-valuenow', '55')
+  })
+
+  it('clamps pointer resizing and persists the resulting ratio', () => {
+    seedProject({ splitRatio: 55 })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    render(<App />)
+    const separator = screen.getByRole('separator')
+    const workspace = separator.parentElement
+    vi.spyOn(workspace, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 800,
+      left: 0,
+      right: 1200,
+      top: 100,
+      width: 1200,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    })
+
+    dispatchPointerEvent(separator, 'pointerdown', {
+      pointerId: 7,
+      button: 0,
+      clientY: 540,
+    })
+    dispatchPointerEvent(separator, 'pointermove', {
+      pointerId: 7,
+      clientY: 1000,
+    })
+    dispatchPointerEvent(separator, 'pointerup', {
+      pointerId: 7,
+      clientY: 1000,
+    })
+
+    expect(separator).toHaveAttribute('aria-valuenow', '75')
+    expect(workspace).toHaveStyle({ '--editor-ratio': '75%' })
+
+    act(() => vi.advanceTimersByTime(300))
+    const saved = JSON.parse(setItem.mock.calls.at(-1)[1])
+    expect(saved.splitRatio).toBe(75)
   })
 
   it('clears runtime output on a new run and rejects stale run events', async () => {

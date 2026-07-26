@@ -17,6 +17,16 @@ import { createDefaultProject } from './project/defaultProject.js'
 import { loadProject, saveProject } from './project/projectStorage.js'
 
 const editorLanguages = ['html', 'css', 'javascript']
+const minimumSplitRatio = 30
+const maximumSplitRatio = 75
+const keyboardSplitStep = 2
+
+function clampSplitRatio(value) {
+  return Math.min(
+    maximumSplitRatio,
+    Math.max(minimumSplitRatio, Math.round(value * 10) / 10),
+  )
+}
 
 function addSourceRange(diagnostic, source) {
   if (
@@ -81,6 +91,8 @@ function App() {
   const runRef = useRef(null)
   const autoRunTimerRef = useRef(null)
   const formatGenerationRef = useRef(0)
+  const workspaceRef = useRef(null)
+  const resizePointerRef = useRef(null)
 
   const updateProject = useCallback((updater) => {
     setProject((current) => {
@@ -272,6 +284,46 @@ function App() {
     )
   }, [updateProject])
 
+  const updateSplitRatio = useCallback((nextRatio) => {
+    updateProject((current) => {
+      const splitRatio = clampSplitRatio(
+        typeof nextRatio === 'function'
+          ? nextRatio(current.splitRatio)
+          : nextRatio,
+      )
+      return splitRatio === current.splitRatio
+        ? current
+        : { ...current, splitRatio }
+    })
+  }, [updateProject])
+
+  const handleResizePointerDown = useCallback((event) => {
+    if (event.button !== 0) return
+    resizePointerRef.current = event.pointerId
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    event.preventDefault()
+  }, [])
+
+  const handleResizePointerMove = useCallback((event) => {
+    if (resizePointerRef.current !== event.pointerId) return
+    const bounds = workspaceRef.current?.getBoundingClientRect()
+    if (!bounds || bounds.height <= 0) return
+    updateSplitRatio(((event.clientY - bounds.top) / bounds.height) * 100)
+  }, [updateSplitRatio])
+
+  const handleResizePointerEnd = useCallback((event) => {
+    if (resizePointerRef.current !== event.pointerId) return
+    resizePointerRef.current = null
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }, [])
+
+  const handleResizeKeyDown = useCallback((event) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    const direction = event.key === 'ArrowUp' ? -1 : 1
+    updateSplitRatio((current) => current + direction * keyboardSplitStep)
+  }, [updateSplitRatio])
+
   const allDiagnostics = dedupeDiagnostics([
     ...staticDiagnostics.html,
     ...staticDiagnostics.css,
@@ -302,7 +354,11 @@ function App() {
         {notice && <p role="status">{t(project.language, notice)}</p>}
       </header>
 
-      <main className="app-main">
+      <main
+        ref={workspaceRef}
+        className="app-main"
+        style={{ '--editor-ratio': `${project.splitRatio}%` }}
+      >
         <EditorGrid
           project={project}
           diagnostics={allDiagnostics}
@@ -334,6 +390,27 @@ function App() {
             },
           }}
         />
+        <div
+          className="workspace-separator"
+          role="separator"
+          aria-label={
+            project.language === 'ru'
+              ? 'Изменить размер редакторов'
+              : 'Resize editors'
+          }
+          aria-orientation="horizontal"
+          aria-valuemin={minimumSplitRatio}
+          aria-valuemax={maximumSplitRatio}
+          aria-valuenow={project.splitRatio}
+          tabIndex={0}
+          onKeyDown={handleResizeKeyDown}
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizePointerEnd}
+          onPointerCancel={handleResizePointerEnd}
+        >
+          <span aria-hidden="true" />
+        </div>
         <div className="app-output">
           <PreviewPane
             run={run}
