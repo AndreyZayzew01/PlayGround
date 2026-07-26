@@ -496,6 +496,41 @@ describe('App orchestration', () => {
       .toHaveTextContent('No result yet')
   })
 
+  it('does not let a stale timeout invalidate the newer active run', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ javascript: '2 + 3' })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const firstFrame = screen.getByTitle('Preview')
+    const firstRun = acceptRun(firstFrame)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const secondFrame = screen.getByTitle('Preview')
+    const secondRun = acceptRun(secondFrame)
+
+    emitRunEvent(firstFrame, firstRun, {
+      type: 'runtime-error',
+      source: 'javascript',
+      severity: 'error',
+      name: 'TimeoutError',
+      code: 'runtime.timeout',
+      message: 'Execution timed out',
+      stack: null,
+      line: null,
+      column: null,
+    })
+    emitRunEvent(secondFrame, secondRun, {
+      type: 'result',
+      value: 5,
+    })
+
+    expect(screen.getByTitle('Preview')).toBe(secondFrame)
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    expect(screen.getByRole('tabpanel', { name: 'Result' }))
+      .toHaveTextContent('5')
+  })
+
   it('does not create a run when JavaScript parsing fails', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ javascript: 'const =' })

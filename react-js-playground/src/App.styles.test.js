@@ -29,7 +29,7 @@ describe('responsive visual system', () => {
 
   it('keeps the mobile editor row directly controlled by the split ratio', () => {
     expect(mobileCss).toMatch(
-      /\.app-main\s*\{[^}]*grid-template-rows:\s*var\(--editor-ratio\)\s+12px\s+minmax\(540px,\s*auto\)/,
+      /\.app-main\s*\{[^}]*grid-template-rows:\s*var\(--editor-ratio\)\s+44px\s+minmax\(540px,\s*auto\)/,
     )
     expect(mobileCss).not.toMatch(
       /grid-template-rows:\s*minmax\([^,]+,\s*var\(--editor-ratio\)\)/,
@@ -41,7 +41,11 @@ describe('responsive visual system', () => {
       /\.editor-grid__panel\s*>\s*header button\s*\{[^}]*min-height:\s*44px/,
     )
     expect(mobileCss).toMatch(
-      /\.workspace-separator::before\s*\{[^}]*height:\s*44px/,
+      /\.workspace-separator\s*\{[^}]*min-height:\s*44px/,
+    )
+    expect(mobileCss).not.toMatch(/\.workspace-separator::before\s*\{/)
+    expect(appCss).toMatch(
+      /\.workspace-separator span\s*\{[^}]*height:\s*4px/,
     )
   })
 

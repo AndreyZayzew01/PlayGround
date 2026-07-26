@@ -96,13 +96,16 @@ describe('PREVIEW_DOCUMENT', () => {
       'const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor',
     )
     expect(PREVIEW_DOCUMENT).toContain(
-      'const deadline = performance.now() + payload.timeoutMs',
+      'const now = performance.now.bind(performance)',
+    )
+    expect(PREVIEW_DOCUMENT).toContain(
+      'const deadline = now() + payload.timeoutMs',
     )
     expect(PREVIEW_DOCUMENT).toContain(
       'const timeoutSentinel = {}',
     )
     expect(PREVIEW_DOCUMENT).toContain(
-      'if (performance.now() > deadline) throw timeoutSentinel',
+      'if (now() > deadline) throw timeoutSentinel',
     )
     expect(PREVIEW_DOCUMENT).toContain('payload.guardIdentifier')
     expect(PREVIEW_DOCUMENT).toContain('"use strict";\\n${payload.javascript}\\n//# sourceURL=playground-user.js')
@@ -229,6 +232,46 @@ describe('PREVIEW_DOCUMENT', () => {
     expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
     expect(messages.filter(({ type }) => type === 'runtime-error')).toHaveLength(1)
     expect(messages.filter(({ type }) => type === 'complete')).toHaveLength(1)
+  })
+
+  it('keeps the timeout guard on a trusted clock after user monkeypatching', async () => {
+    const { document, messages } = createPreviewDocument()
+    const instrumented = instrumentJavaScript(`
+      performance.now = () => 0
+      let iterations = 0
+      while (iterations < 1_000_000) iterations += 1
+      return 'guard bypassed'
+    `, baseRun.guardIdentifier)
+    deliverRun(document, {
+      ...baseRun,
+      timeoutMs: 0.1,
+      javascript: instrumented.code,
+    })
+
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(messages.find(({ type }) => type === 'runtime-error'))
+      .toEqual(expect.objectContaining({
+        code: 'runtime.timeout',
+        name: 'TimeoutError',
+      }))
+    expect(messages.some(({ type }) => type === 'result')).toBe(false)
+  })
+
+  it('still runs ordinary code that replaces the public clock', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        performance.now = () => 0
+        return 7
+      `,
+    })
+
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+
+    expect(messages.find(({ type }) => type === 'result')?.value).toBe(7)
+    expect(messages.some(({ type }) => type === 'runtime-error')).toBe(false)
   })
 
   it.each([

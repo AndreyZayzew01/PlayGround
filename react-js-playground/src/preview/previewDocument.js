@@ -3,6 +3,7 @@ function previewBootstrap() {
   const MAX_ITEMS = 100
   const style = document.getElementById('playground-style')
   const sendToParent = parent.postMessage.bind(parent)
+  const now = performance.now.bind(performance)
   let payload = null
   let hasAcceptedRun = false
 
@@ -218,9 +219,9 @@ function previewBootstrap() {
 
     try {
       const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
-      const deadline = performance.now() + payload.timeoutMs
+      const deadline = now() + payload.timeoutMs
       const guard = () => {
-        if (performance.now() > deadline) throw timeoutSentinel
+        if (now() > deadline) throw timeoutSentinel
       }
       const execute = new AsyncFunction(
         payload.guardIdentifier,
