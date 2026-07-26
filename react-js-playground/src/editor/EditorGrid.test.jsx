@@ -13,7 +13,12 @@ const props = {
   onDiagnosticsChange: vi.fn(),
   onFormat: vi.fn(),
   onRun: vi.fn(),
-  labels: { html: 'HTML', css: 'CSS', javascript: 'JavaScript' },
+  labels: {
+    html: 'HTML',
+    css: 'CSS',
+    javascript: 'JavaScript',
+    format: 'Format source',
+  },
 }
 
 describe('EditorGrid', () => {
@@ -56,5 +61,19 @@ describe('EditorGrid', () => {
     )
 
     expect(screen.getByLabelText('CSS errors')).toHaveTextContent('1')
+  })
+
+  it('uses the shared localized format label', () => {
+    render(
+      <EditorGrid
+        {...props}
+        labels={{ ...props.labels, format: 'Форматировать' }}
+      />,
+    )
+
+    expect(screen.getAllByRole('button', { name: 'Форматировать' }))
+      .toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Format' }))
+      .not.toBeInTheDocument()
   })
 })

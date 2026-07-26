@@ -45,6 +45,21 @@ function addSourceRange(diagnostic, source) {
   }
 }
 
+function combinePreviewErrorName(name, message) {
+  const normalizedName = typeof name === 'string' ? name.trim() : ''
+  const normalizedMessage = String(message ?? '').trim()
+  if (
+    !normalizedName ||
+    normalizedMessage === normalizedName ||
+    normalizedMessage.startsWith(`${normalizedName}:`)
+  ) {
+    return normalizedMessage || normalizedName
+  }
+  return normalizedMessage
+    ? `${normalizedName}: ${normalizedMessage}`
+    : normalizedName
+}
+
 function App() {
   const [initialLoad] = useState(() =>
     loadProject(window.localStorage, navigator.language))
@@ -64,6 +79,8 @@ function App() {
   const [reveal, setReveal] = useState(null)
   const projectRef = useRef(initialLoad.project)
   const runRef = useRef(null)
+  const autoRunTimerRef = useRef(null)
+  const formatGenerationRef = useRef(0)
 
   const updateProject = useCallback((updater) => {
     setProject((current) => {
@@ -73,7 +90,14 @@ function App() {
     })
   }, [])
 
+  const cancelPendingAutoRun = useCallback(() => {
+    if (autoRunTimerRef.current === null) return
+    window.clearTimeout(autoRunTimerRef.current)
+    autoRunTimerRef.current = null
+  }, [])
+
   const runProject = useCallback(() => {
+    cancelPendingAutoRun()
     const currentProject = projectRef.current
     const identity = createRunIdentity()
     const sanitized = sanitizeHtml(currentProject.html)
@@ -103,7 +127,7 @@ function App() {
     }, identity)
     runRef.current = descriptor
     setRun(descriptor)
-  }, [])
+  }, [cancelPendingAutoRun])
 
   useEffect(() => {
     const statusTimer = window.setTimeout(() => {
@@ -120,10 +144,12 @@ function App() {
   }, [project])
 
   useEffect(() => {
+    cancelPendingAutoRun()
     if (!project.autoRun) return undefined
-    const runTimer = window.setTimeout(runProject, 600)
-    return () => window.clearTimeout(runTimer)
+    autoRunTimerRef.current = window.setTimeout(runProject, 600)
+    return cancelPendingAutoRun
   }, [
+    cancelPendingAutoRun,
     project.autoRun,
     project.css,
     project.html,
@@ -170,6 +196,7 @@ function App() {
         ...current,
         addSourceRange({
           ...event,
+          message: combinePreviewErrorName(event.name, event.message),
           source,
           severity: event.severity || 'error',
         }, projectRef.current[source]),
@@ -188,6 +215,7 @@ function App() {
   }, [])
 
   const formatLanguages = useCallback(async (languages) => {
+    const generation = ++formatGenerationRef.current
     const snapshot = projectRef.current
     try {
       const formatted = await Promise.all(
@@ -196,6 +224,7 @@ function App() {
           await formatSource(language, snapshot[language]),
         ]),
       )
+      if (generation !== formatGenerationRef.current) return
       updateProject((current) => {
         if (languages.some((language) => current[language] !== snapshot[language])) {
           return current
@@ -207,6 +236,7 @@ function App() {
       })
       setNotice(null)
     } catch {
+      if (generation !== formatGenerationRef.current) return
       setNotice('notice.formatFailed')
     }
   }, [updateProject])
@@ -287,6 +317,7 @@ function App() {
             html: t(project.language, 'editor.html'),
             css: t(project.language, 'editor.css'),
             javascript: t(project.language, 'editor.javascript'),
+            format: t(project.language, 'editor.format'),
           }}
         />
         <div className="app-output">
@@ -297,6 +328,7 @@ function App() {
               title: t(project.language, 'preview.title'),
               reload: t(project.language, 'preview.reload'),
               openSeparate: t(project.language, 'preview.openSeparate'),
+              close: t(project.language, 'preview.close'),
             }}
           />
           <OutputPanel

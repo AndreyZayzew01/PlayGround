@@ -59,7 +59,7 @@ describe('OutputPanel', () => {
       .toEqual(['same', 'middle {"value":2}', 'same'])
   })
 
-  it('uses accessible tabs and serializes the result', async () => {
+  it('uses accessible tabs and serializes ordinary results', async () => {
     const user = userEvent.setup()
     render(
       <OutputPanel
@@ -71,11 +71,73 @@ describe('OutputPanel', () => {
       />,
     )
 
-    expect(screen.getByRole('tab', { name: 'Console' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Console' }))
+      .toHaveAttribute('aria-selected', 'true')
     await user.click(screen.getByRole('tab', { name: 'Result' }))
 
-    expect(screen.getByRole('tab', { name: 'Result' })).toHaveAttribute('aria-selected', 'true')
-    expect(JSON.parse(screen.getByRole('tabpanel', { name: 'Result' }).textContent))
-      .toEqual({ total: 5 })
+    expect(screen.getByRole('tab', { name: 'Result' }))
+      .toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Result' }))
+      .toHaveTextContent('"total": 5')
+  })
+
+  it.each([
+    ['primitive bigint', 123n, '123n'],
+    ['nested bigint', { amount: 123n }, '"amount": 123n'],
+    ['NaN', Number.NaN, 'NaN'],
+    ['Infinity', Number.POSITIVE_INFINITY, 'Infinity'],
+    ['negative Infinity', Number.NEGATIVE_INFINITY, '-Infinity'],
+  ])('formats %s without losing its value', async (_label, result, expected) => {
+    const user = userEvent.setup()
+    render(
+      <OutputPanel
+        language="en"
+        logs={[]}
+        diagnostics={[]}
+        result={result}
+        onOpenDiagnostic={vi.fn()}
+      />,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+
+    expect(screen.getByRole('tabpanel', { name: 'Result' }))
+      .toHaveTextContent(expected)
+  })
+
+  it('moves, focuses, and activates tabs with the full tab keyboard pattern', async () => {
+    const user = userEvent.setup()
+    render(
+      <OutputPanel
+        language="en"
+        logs={[]}
+        diagnostics={[]}
+        result={null}
+        onOpenDiagnostic={vi.fn()}
+      />,
+    )
+    const consoleTab = screen.getByRole('tab', { name: 'Console' })
+    const errorsTab = screen.getByRole('tab', { name: 'Errors' })
+    const resultTab = screen.getByRole('tab', { name: 'Result' })
+
+    consoleTab.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(resultTab).toHaveFocus()
+    expect(resultTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{Home}')
+    expect(consoleTab).toHaveFocus()
+    expect(consoleTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{End}')
+    expect(resultTab).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(consoleTab).toHaveFocus()
+
+    await user.keyboard('{ArrowRight}')
+    expect(errorsTab).toHaveFocus()
+    expect(errorsTab).toHaveAttribute('aria-selected', 'true')
+    expect(consoleTab).toHaveAttribute('tabindex', '-1')
+    expect(errorsTab).toHaveAttribute('tabindex', '0')
   })
 })

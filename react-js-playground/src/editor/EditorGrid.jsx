@@ -49,7 +49,7 @@ export function EditorGrid({
               <h2>{labels[language]}</h2>
               <span aria-label={`${labels[language]} errors`}>{errorCount}</span>
               <button type="button" onClick={() => onFormat(language)}>
-                Format
+                {labels.format}
               </button>
             </header>
             <CodeEditor

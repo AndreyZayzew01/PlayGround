@@ -4,8 +4,12 @@ import { loadProject, saveProject, STORAGE_KEY } from './projectStorage.js'
 
 describe('projectStorage', () => {
   it('returns a localized default for missing data', () => {
-    expect(loadProject(window.localStorage, 'ru-RU'))
-      .toEqual({ project: createDefaultProject('ru'), recovered: false })
+    const result = loadProject(window.localStorage, 'ru-RU')
+
+    expect(result).toEqual({ project: createDefaultProject('ru'), recovered: false })
+    expect(result.project.html).toContain('Привет, Playground!')
+    expect(result.project.html).toContain('Нажми меня')
+    expect(result.project.javascript).toContain("console.log('Привет!')")
   })
 
   it('round-trips version 1 data', () => {

@@ -7,9 +7,17 @@ describe('i18n', () => {
     expect(detectLanguage('de-DE')).toBe('en')
   })
 
-  it('interpolates translated variables', () => {
+  it('returns genuine Russian text and interpolates typographic quotes', () => {
     expect(t('ru', 'diagnostic.undefinedName', { name: 'user' }))
-      .toBe('РРјСЏ вЂњuserвЂќ РЅРµ РѕРїСЂРµРґРµР»РµРЅРѕ')
-    expect(t('en', 'toolbar.run')).toBe('Run')
+      .toBe('Имя “user” не определено')
+    expect(t('ru', 'toolbar.run')).toBe('Запустить')
+    expect(t('ru', 'preview.close')).toBe('Закрыть')
+  })
+
+  it('uses correct English typography', () => {
+    expect(t('en', 'toolbar.saving')).toBe('Saving…')
+    expect(t('en', 'diagnostic.undefinedName', { name: 'user' }))
+      .toBe('Name “user” is not defined')
+    expect(t('en', 'preview.close')).toBe('Close')
   })
 })

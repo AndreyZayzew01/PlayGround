@@ -11,7 +11,7 @@ export function Toolbar({
   onAutoRunChange,
 }) {
   return (
-    <div className="app-toolbar" role="toolbar" aria-label={t(language, 'app.title')}>
+    <div className="app-toolbar">
       <span aria-live="polite">{t(language, `toolbar.${saveStatus}`)}</span>
 
       <label>

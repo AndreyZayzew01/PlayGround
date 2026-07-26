@@ -55,5 +55,6 @@ describe('Toolbar', () => {
     )
 
     expect(screen.getByText(t('en', 'toolbar.saving'))).toBeInTheDocument()
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
   })
 })

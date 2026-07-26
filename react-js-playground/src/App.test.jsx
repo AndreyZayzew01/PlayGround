@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
+import * as CodeEditorModule from './editor/CodeEditor.jsx'
 import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
@@ -60,6 +61,16 @@ function emitRunEvent(frame, run, details) {
   })
 }
 
+function deferred() {
+  let resolve
+  let reject
+  const promise = new Promise((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
+}
+
 describe('App orchestration', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -103,7 +114,7 @@ describe('App orchestration', () => {
     emitRunEvent(frame, run, {
       type: 'runtime-error',
       name: 'ReferenceError',
-      message: 'ReferenceError: user is not defined',
+      message: 'user is not defined',
       line: 2,
       column: 1,
       stack: null,
@@ -236,6 +247,60 @@ describe('App orchestration', () => {
       .not.toHaveTextContent('No errors yet')
   })
 
+  it('preserves real-protocol error names and reveals only positioned errors', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ javascript: 'const value = 1\nvalue' })
+    render(<App />)
+    const javascriptView = editorView('javascript')
+    act(() => {
+      javascriptView.dispatch({ selection: { anchor: 3 } })
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const frame = screen.getByTitle('Preview')
+    const run = acceptRun(frame)
+    emitRunEvent(frame, run, {
+      type: 'runtime-error',
+      source: 'javascript',
+      severity: 'error',
+      name: 'ReferenceError',
+      message: 'boom',
+      line: 2,
+      column: 1,
+      stack: null,
+    })
+    emitRunEvent(frame, run, {
+      type: 'runtime-error',
+      source: 'javascript',
+      severity: 'error',
+      name: 'TypeError',
+      message: 'boom',
+      line: 2,
+      column: 1,
+      stack: null,
+    })
+    emitRunEvent(frame, run, {
+      type: 'unhandled-rejection',
+      source: 'javascript',
+      severity: 'error',
+      name: 'RangeError',
+      message: 'RangeError: unpositioned',
+      line: null,
+      column: null,
+      stack: null,
+    })
+
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    expect(screen.getByText('ReferenceError: boom')).toBeInTheDocument()
+    expect(screen.getByText('TypeError: boom')).toBeInTheDocument()
+    expect(screen.getByText('RangeError: unpositioned')).toBeInTheDocument()
+    expect(screen.queryByText('RangeError: RangeError: unpositioned'))
+      .not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /RangeError: unpositioned/ }))
+    expect(editorView('javascript').state.selection.main.from).toBe(3)
+  })
+
   it('formats the current editor and all editors while preserving invalid source on failure', async () => {
     vi.useRealTimers()
     const user = userEvent.setup()
@@ -269,6 +334,66 @@ describe('App orchestration', () => {
     expect(editorView('javascript').state.doc.toString()).toBe(invalid)
   })
 
+  it('does not let a stale formatting failure replace a newer success', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const first = deferred()
+    const second = deferred()
+    vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise)
+    seedProject({ html: '<main>first</main>' })
+    render(<App />)
+    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+      .getByRole('button', { name: 'Format' })
+
+    await user.click(formatButton)
+    replaceEditor('html', '<main>second</main>')
+    await user.click(formatButton)
+    await act(async () => {
+      second.resolve('<main>second formatted</main>\n')
+      await second.promise
+    })
+    await act(async () => {
+      first.reject(new Error('stale failure'))
+      await first.promise.catch(() => {})
+    })
+
+    expect(editorView('html').state.doc.toString())
+      .toBe('<main>second formatted</main>\n')
+    expect(screen.queryByText(t('en', 'notice.formatFailed')))
+      .not.toBeInTheDocument()
+  })
+
+  it('does not let a stale formatting success clear a newer failure', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const first = deferred()
+    const second = deferred()
+    vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise)
+    seedProject({ html: '<main>first</main>' })
+    render(<App />)
+    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+      .getByRole('button', { name: 'Format' })
+
+    await user.click(formatButton)
+    replaceEditor('html', '<main>second</main>')
+    await user.click(formatButton)
+    await act(async () => {
+      second.reject(new Error('new failure'))
+      await second.promise.catch(() => {})
+    })
+    await act(async () => {
+      first.resolve('<main>stale formatted</main>\n')
+      await first.promise
+    })
+
+    expect(editorView('html').state.doc.toString()).toBe('<main>second</main>')
+    expect(screen.getByText(t('en', 'notice.formatFailed'))).toBeInTheDocument()
+  })
+
   it('resets localized defaults while preserving the selected language', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ language: 'ru', html: '<main>Custom</main>' })
@@ -285,6 +410,51 @@ describe('App orchestration', () => {
     expect(editorView('html').state.doc.toString()).toContain('Hello, Playground!')
     expect(window.confirm).toHaveBeenCalledWith(t('en', 'confirm.reset'))
   })
+
+  it('uses the localized fullscreen close label', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ language: 'ru' })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', {
+      name: t('ru', 'preview.openSeparate'),
+    }))
+
+    expect(screen.getByRole('dialog', {
+      name: t('ru', 'preview.openSeparate'),
+    })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Закрыть' })).toBeInTheDocument()
+  })
+
+  it.each(['button', 'shortcut'])(
+    'cancels pending autorun after a manual %s run',
+    async (trigger) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      seedProject({ autoRun: true })
+      render(<App />)
+      replaceEditor('html', '<main>Changed</main>')
+      act(() => vi.advanceTimersByTime(200))
+
+      if (trigger === 'button') {
+        await user.click(screen.getByRole('button', { name: 'Run' }))
+      } else {
+        fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+      }
+      const manualFrame = screen.getByTitle('Preview')
+      const run = acceptRun(manualFrame)
+      emitRunEvent(manualFrame, run, {
+        type: 'console',
+        level: 'log',
+        args: ['manual output'],
+      })
+
+      act(() => vi.advanceTimersByTime(1000))
+
+      expect(screen.getByTitle('Preview')).toBe(manualFrame)
+      expect(screen.getByRole('tabpanel', { name: 'Console' }))
+        .toHaveTextContent('manual output')
+    },
+  )
 
   it('runs on Ctrl+Enter and removes the global listener on unmount', () => {
     seedProject()

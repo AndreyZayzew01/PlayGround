@@ -10,7 +10,7 @@ describe('diagnostics', () => {
       line: 4,
       column: 8,
     }, 'ru')
-    expect(item.explanation).toBe('РРјСЏ вЂњuserвЂќ РЅРµ РѕРїСЂРµРґРµР»РµРЅРѕ')
+    expect(item.explanation).toBe('Имя “user” не определено')
     expect(item.message).toBe('ReferenceError: user is not defined')
   })
 
