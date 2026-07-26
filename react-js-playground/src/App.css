@@ -632,6 +632,19 @@
     min-height: 44px;
   }
 
+  .editor-grid__panel > header button {
+    min-height: 44px;
+  }
+
+  .workspace-separator::before {
+    inset: auto;
+    top: 50%;
+    left: 50%;
+    width: min(160px, 60vw);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
   .app-main {
     grid-template-rows: var(--editor-ratio) 12px minmax(540px, auto);
     height: max(1000px, calc(100vh - 112px));

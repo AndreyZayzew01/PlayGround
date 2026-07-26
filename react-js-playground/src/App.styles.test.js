@@ -36,6 +36,15 @@ describe('responsive visual system', () => {
     )
   })
 
+  it('keeps mobile editor actions and the separator touch-sized', () => {
+    expect(mobileCss).toMatch(
+      /\.editor-grid__panel\s*>\s*header button\s*\{[^}]*min-height:\s*44px/,
+    )
+    expect(mobileCss).toMatch(
+      /\.workspace-separator::before\s*\{[^}]*height:\s*44px/,
+    )
+  })
+
   it('supports visible focus and reduced motion preferences', () => {
     expect(indexCss).toContain(':focus-visible')
     expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
