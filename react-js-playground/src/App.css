@@ -633,9 +633,10 @@
   }
 
   .app-main {
-    grid-template-rows: minmax(430px, var(--editor-ratio)) 12px minmax(540px, auto);
-    height: calc(100vh - 112px);
-    min-height: 1000px;
+    grid-template-rows: var(--editor-ratio) 12px minmax(540px, auto);
+    height: max(1000px, calc(100vh - 112px));
+    height: max(1000px, calc(100dvh - 112px));
+    min-height: 0;
     padding: 10px 10px 16px;
     overflow: visible;
   }

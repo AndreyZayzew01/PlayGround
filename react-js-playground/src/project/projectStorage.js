@@ -2,6 +2,12 @@ import { createDefaultProject } from './defaultProject.js'
 import { detectLanguage } from '../i18n/i18n.js'
 
 export const STORAGE_KEY = 'html-css-js-playground:v1'
+export const MIN_SPLIT_RATIO = 30
+export const MAX_SPLIT_RATIO = 75
+
+export function normalizeSplitRatio(value) {
+  return Math.min(MAX_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, value))
+}
 
 const isProject = (value) =>
   value?.version === 1 &&
@@ -20,7 +26,15 @@ export function loadProject(storage, browserLanguage) {
   if (raw === null) return { project: fallback, recovered: false }
   try {
     const saved = JSON.parse(raw)
-    if (isProject(saved)) return { project: saved, recovered: false }
+    if (isProject(saved)) {
+      return {
+        project: {
+          ...saved,
+          splitRatio: normalizeSplitRatio(saved.splitRatio),
+        },
+        recovered: false,
+      }
+    }
     storage.removeItem(STORAGE_KEY)
     return { project: fallback, recovered: true }
   } catch {

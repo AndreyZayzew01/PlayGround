@@ -14,18 +14,30 @@ import {
   createRunIdentity,
 } from './preview/messageProtocol.js'
 import { createDefaultProject } from './project/defaultProject.js'
-import { loadProject, saveProject } from './project/projectStorage.js'
+import {
+  loadProject,
+  MAX_SPLIT_RATIO,
+  MIN_SPLIT_RATIO,
+  normalizeSplitRatio,
+  saveProject,
+} from './project/projectStorage.js'
 
 const editorLanguages = ['html', 'css', 'javascript']
-const minimumSplitRatio = 30
-const maximumSplitRatio = 75
 const keyboardSplitStep = 2
 
 function clampSplitRatio(value) {
-  return Math.min(
-    maximumSplitRatio,
-    Math.max(minimumSplitRatio, Math.round(value * 10) / 10),
-  )
+  return normalizeSplitRatio(Math.round(value * 10) / 10)
+}
+
+function getWorkspaceContentBox(element) {
+  const bounds = element.getBoundingClientRect()
+  const styles = window.getComputedStyle(element)
+  const paddingTop = Number.parseFloat(styles.paddingTop) || 0
+  const paddingBottom = Number.parseFloat(styles.paddingBottom) || 0
+  return {
+    top: bounds.top + paddingTop,
+    height: Math.max(0, bounds.height - paddingTop - paddingBottom),
+  }
 }
 
 function addSourceRange(diagnostic, source) {
@@ -299,22 +311,43 @@ function App() {
 
   const handleResizePointerDown = useCallback((event) => {
     if (event.button !== 0) return
-    resizePointerRef.current = event.pointerId
+    const separatorBounds = event.currentTarget.getBoundingClientRect()
+    resizePointerRef.current = {
+      pointerId: event.pointerId,
+      grabOffset: event.clientY - separatorBounds.top,
+    }
     event.currentTarget.setPointerCapture?.(event.pointerId)
     event.preventDefault()
   }, [])
 
   const handleResizePointerMove = useCallback((event) => {
-    if (resizePointerRef.current !== event.pointerId) return
-    const bounds = workspaceRef.current?.getBoundingClientRect()
-    if (!bounds || bounds.height <= 0) return
-    updateSplitRatio(((event.clientY - bounds.top) / bounds.height) * 100)
+    const drag = resizePointerRef.current
+    const workspace = workspaceRef.current
+    if (drag?.pointerId !== event.pointerId || !workspace) return
+    const contentBox = getWorkspaceContentBox(workspace)
+    if (contentBox.height <= 0) return
+    const separatorTop = event.clientY - drag.grabOffset
+    updateSplitRatio(
+      ((separatorTop - contentBox.top) / contentBox.height) * 100,
+    )
   }, [updateSplitRatio])
 
   const handleResizePointerEnd = useCallback((event) => {
-    if (resizePointerRef.current !== event.pointerId) return
+    if (resizePointerRef.current?.pointerId !== event.pointerId) return
     resizePointerRef.current = null
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      } catch {
+        // Capture may be released by the browser between the check and release.
+      }
+    }
+  }, [])
+
+  const handleLostPointerCapture = useCallback((event) => {
+    if (resizePointerRef.current?.pointerId === event.pointerId) {
+      resizePointerRef.current = null
+    }
   }, [])
 
   const handleResizeKeyDown = useCallback((event) => {
@@ -399,8 +432,8 @@ function App() {
               : 'Resize editors'
           }
           aria-orientation="horizontal"
-          aria-valuemin={minimumSplitRatio}
-          aria-valuemax={maximumSplitRatio}
+          aria-valuemin={MIN_SPLIT_RATIO}
+          aria-valuemax={MAX_SPLIT_RATIO}
           aria-valuenow={project.splitRatio}
           tabIndex={0}
           onKeyDown={handleResizeKeyDown}
@@ -408,6 +441,7 @@ function App() {
           onPointerMove={handleResizePointerMove}
           onPointerUp={handleResizePointerEnd}
           onPointerCancel={handleResizePointerEnd}
+          onLostPointerCapture={handleLostPointerCapture}
         >
           <span aria-hidden="true" />
         </div>

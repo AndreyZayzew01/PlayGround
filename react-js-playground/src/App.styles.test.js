@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest'
 
 const appCss = readFileSync(resolve(cwd(), 'src/App.css'), 'utf8')
 const indexCss = readFileSync(resolve(cwd(), 'src/index.css'), 'utf8')
+const mobileCss = appCss.slice(
+  appCss.indexOf('@media (max-width: 899px)'),
+  appCss.indexOf('@media (max-width: 560px)'),
+)
 
 describe('responsive visual system', () => {
   it('uses the project ratio and three desktop editor columns', () => {
@@ -21,6 +25,15 @@ describe('responsive visual system', () => {
       /\.editor-grid__panel:not\(\.editor-grid__panel--active\)[^{]*\{[^}]*display:\s*none/,
     )
     expect(appCss).toMatch(/min-height:\s*44px/)
+  })
+
+  it('keeps the mobile editor row directly controlled by the split ratio', () => {
+    expect(mobileCss).toMatch(
+      /\.app-main\s*\{[^}]*grid-template-rows:\s*var\(--editor-ratio\)\s+12px\s+minmax\(540px,\s*auto\)/,
+    )
+    expect(mobileCss).not.toMatch(
+      /grid-template-rows:\s*minmax\([^,]+,\s*var\(--editor-ratio\)\)/,
+    )
   })
 
   it('supports visible focus and reduced motion preferences', () => {

@@ -215,12 +215,37 @@ describe('App orchestration', () => {
     expect(separator).toHaveAttribute('aria-valuenow', '55')
   })
 
-  it('clamps pointer resizing and persists the resulting ratio', () => {
+  it.each([30, 55, 75])(
+    'applies a persisted split ratio of %s to CSS and ARIA',
+    (splitRatio) => {
+      seedProject({ splitRatio })
+      render(<App />)
+      const separator = screen.getByRole('separator')
+
+      expect(separator).toHaveAttribute('aria-valuenow', String(splitRatio))
+      expect(separator.parentElement).toHaveStyle({
+        '--editor-ratio': `${splitRatio}%`,
+      })
+    },
+  )
+
+  it('normalizes a corrupted persisted split ratio before CSS and ARIA', () => {
+    seedProject({ splitRatio: 500 })
+    render(<App />)
+    const separator = screen.getByRole('separator')
+
+    expect(separator).toHaveAttribute('aria-valuenow', '75')
+    expect(separator.parentElement).toHaveStyle({ '--editor-ratio': '75%' })
+  })
+
+  it('preserves the grab offset and uses the workspace content box while dragging', () => {
     seedProject({ splitRatio: 55 })
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     render(<App />)
     const separator = screen.getByRole('separator')
     const workspace = separator.parentElement
+    workspace.style.paddingTop = '20px'
+    workspace.style.paddingBottom = '20px'
     vi.spyOn(workspace, 'getBoundingClientRect').mockReturnValue({
       bottom: 900,
       height: 800,
@@ -232,27 +257,138 @@ describe('App orchestration', () => {
       y: 100,
       toJSON: () => ({}),
     })
+    vi.spyOn(separator, 'getBoundingClientRect').mockReturnValue({
+      bottom: 550,
+      height: 12,
+      left: 0,
+      right: 1200,
+      top: 538,
+      width: 1200,
+      x: 0,
+      y: 538,
+      toJSON: () => ({}),
+    })
+    separator.setPointerCapture = vi.fn()
+    separator.hasPointerCapture = vi.fn(() => true)
+    separator.releasePointerCapture = vi.fn()
 
     dispatchPointerEvent(separator, 'pointerdown', {
       pointerId: 7,
       button: 0,
-      clientY: 540,
+      clientY: 544,
     })
     dispatchPointerEvent(separator, 'pointermove', {
       pointerId: 7,
-      clientY: 1000,
+      clientY: 544,
+    })
+    expect(separator).toHaveAttribute('aria-valuenow', '55')
+
+    dispatchPointerEvent(separator, 'pointermove', {
+      pointerId: 7,
+      clientY: 696,
     })
     dispatchPointerEvent(separator, 'pointerup', {
       pointerId: 7,
-      clientY: 1000,
+      clientY: 696,
     })
 
     expect(separator).toHaveAttribute('aria-valuenow', '75')
     expect(workspace).toHaveStyle({ '--editor-ratio': '75%' })
+    expect(separator.releasePointerCapture).toHaveBeenCalledWith(7)
 
     act(() => vi.advanceTimersByTime(300))
     const saved = JSON.parse(setItem.mock.calls.at(-1)[1])
     expect(saved.splitRatio).toBe(75)
+  })
+
+  it('clears stale drag state when pointer capture is lost', () => {
+    seedProject({ splitRatio: 55 })
+    render(<App />)
+    const separator = screen.getByRole('separator')
+    const workspace = separator.parentElement
+    workspace.style.paddingTop = '20px'
+    workspace.style.paddingBottom = '20px'
+    vi.spyOn(workspace, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 800,
+      left: 0,
+      right: 1200,
+      top: 100,
+      width: 1200,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    })
+    vi.spyOn(separator, 'getBoundingClientRect').mockReturnValue({
+      bottom: 550,
+      height: 12,
+      left: 0,
+      right: 1200,
+      top: 538,
+      width: 1200,
+      x: 0,
+      y: 538,
+      toJSON: () => ({}),
+    })
+    separator.setPointerCapture = vi.fn()
+    separator.hasPointerCapture = vi.fn(() => false)
+    separator.releasePointerCapture = vi.fn()
+
+    dispatchPointerEvent(separator, 'pointerdown', {
+      pointerId: 9,
+      button: 0,
+      clientY: 544,
+    })
+    dispatchPointerEvent(separator, 'lostpointercapture', {
+      pointerId: 9,
+      clientY: 544,
+    })
+    dispatchPointerEvent(separator, 'pointermove', {
+      pointerId: 9,
+      clientY: 696,
+    })
+    dispatchPointerEvent(separator, 'pointerup', {
+      pointerId: 9,
+      clientY: 696,
+    })
+
+    expect(separator).toHaveAttribute('aria-valuenow', '55')
+    expect(separator.releasePointerCapture).not.toHaveBeenCalled()
+  })
+
+  it('keeps pointer release safe when capture ownership changes', () => {
+    seedProject({ splitRatio: 55 })
+    render(<App />)
+    const separator = screen.getByRole('separator')
+    separator.setPointerCapture = vi.fn()
+    separator.hasPointerCapture = vi.fn(() => true)
+    separator.releasePointerCapture = vi.fn(() => {
+      throw new DOMException('Pointer capture was already released')
+    })
+    vi.spyOn(separator, 'getBoundingClientRect').mockReturnValue({
+      bottom: 550,
+      height: 12,
+      left: 0,
+      right: 1200,
+      top: 538,
+      width: 1200,
+      x: 0,
+      y: 538,
+      toJSON: () => ({}),
+    })
+
+    dispatchPointerEvent(separator, 'pointerdown', {
+      pointerId: 11,
+      button: 0,
+      clientY: 544,
+    })
+
+    expect(() => {
+      dispatchPointerEvent(separator, 'pointerup', {
+        pointerId: 11,
+        clientY: 544,
+      })
+    }).not.toThrow()
   })
 
   it('clears runtime output on a new run and rejects stale run events', async () => {

@@ -20,6 +20,19 @@ describe('projectStorage', () => {
       .toEqual({ project, recovered: false })
   })
 
+  it.each([
+    [-40, 30],
+    [140, 75],
+  ])('clamps a corrupted saved split ratio of %s to %s', (splitRatio, expected) => {
+    const project = { ...createDefaultProject('en'), splitRatio }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
+
+    expect(loadProject(window.localStorage, 'en-US')).toEqual({
+      project: { ...project, splitRatio: expected },
+      recovered: false,
+    })
+  })
+
   it('recovers from malformed data', () => {
     window.localStorage.setItem(STORAGE_KEY, '{bad json')
     expect(loadProject(window.localStorage, 'en-US'))
