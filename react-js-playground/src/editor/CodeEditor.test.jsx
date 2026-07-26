@@ -1,7 +1,9 @@
 import { EditorView } from '@codemirror/view'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { openLintPanel } from '@codemirror/lint'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CodeEditor, formatSource } from './CodeEditor.jsx'
+import { t } from '../i18n/i18n.js'
 
 if (!Range.prototype.getClientRects) {
   Object.defineProperty(Range.prototype, 'getClientRects', { value: () => [] })
@@ -10,6 +12,7 @@ if (!Range.prototype.getClientRects) {
 describe('CodeEditor', () => {
   const props = {
     language: 'html',
+    interfaceLanguage: 'en',
     value: '<main />',
     onChange: vi.fn(),
     diagnostics: [],
@@ -81,6 +84,55 @@ describe('CodeEditor', () => {
         ]),
       )
     })
+  })
+
+  it('refreshes localized lint messages when the interface language changes', async () => {
+    const diagnostic = {
+      code: 'runtime.timeout',
+      source: 'javascript',
+      severity: 'error',
+      message: 'Execution timed out',
+      from: 0,
+      to: 5,
+    }
+    const { rerender } = render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        interfaceLanguage="ru"
+        value="while (true) {}"
+        diagnostics={[diagnostic]}
+      />,
+    )
+    const editor = screen.getByLabelText('JAVASCRIPT code editor')
+    const view = EditorView.findFromDOM(editor)
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).toBeInTheDocument()
+    })
+    act(() => {
+      openLintPanel(view)
+    })
+    await waitFor(() => {
+      expect(document.querySelector('.cm-diagnosticText'))
+        .toHaveTextContent(t('ru', 'diagnostic.timeout'))
+    })
+
+    rerender(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        interfaceLanguage="en"
+        value="while (true) {}"
+        diagnostics={[diagnostic]}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-diagnosticText'))
+        .toHaveTextContent(t('en', 'diagnostic.timeout'))
+    })
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toBe(editor)
   })
 
   it('selects and centers a revealed diagnostic range', async () => {

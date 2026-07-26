@@ -54,6 +54,7 @@ export function EditorGrid({
             </header>
             <CodeEditor
               language={language}
+              interfaceLanguage={project.language}
               value={project[language]}
               onChange={(value) => onCodeChange(language, value)}
               diagnostics={editorDiagnostics}

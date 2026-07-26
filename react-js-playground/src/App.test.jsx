@@ -108,7 +108,8 @@ describe('App orchestration', () => {
     expect(run.html).toContain('<main>Ready</main>')
     expect(run.html).not.toContain('onclick')
     expect(run.html).not.toContain('<script')
-    expect(run.javascript).toContain(`if (${run.guardIdentifier}())`)
+    expect(run.javascript).toContain(`${run.guardIdentifier}()`)
+    expect(run.javascript).not.toContain('__PLAYGROUND_TIMEOUT__')
     expect(run.javascript).toContain('return (value + 3)')
 
     emitRunEvent(frame, run, {
@@ -438,6 +439,63 @@ describe('App orchestration', () => {
       .toHaveTextContent('No result yet')
   })
 
+  it('invalidates a timed-out run, preserves its diagnostic, and clears its iframe', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({
+      javascript: `
+        setTimeout(() => console.log('late callback'), 2100)
+        while (true) {}
+      `,
+    })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const timedOutFrame = screen.getByTitle('Preview')
+    const timedOutRun = acceptRun(timedOutFrame)
+    emitRunEvent(timedOutFrame, timedOutRun, {
+      type: 'runtime-error',
+      source: 'javascript',
+      severity: 'error',
+      name: 'TimeoutError',
+      code: 'runtime.timeout',
+      message: 'Execution timed out',
+      stack: null,
+      line: null,
+      column: null,
+    })
+
+    const clearedFrame = screen.getByTitle('Preview')
+    expect(clearedFrame).not.toBe(timedOutFrame)
+    const clearedPostMessage = vi.spyOn(
+      clearedFrame.contentWindow,
+      'postMessage',
+    )
+    dispatchPreviewMessage(clearedFrame, {
+      channel: 'playground',
+      type: 'ready',
+    })
+    expect(clearedPostMessage).not.toHaveBeenCalled()
+
+    emitRunEvent(timedOutFrame, timedOutRun, {
+      type: 'console',
+      level: 'log',
+      args: ['late callback'],
+    })
+    emitRunEvent(timedOutFrame, timedOutRun, {
+      type: 'result',
+      value: 'late output',
+    })
+
+    expect(screen.getByRole('tabpanel', { name: 'Console' }))
+      .toHaveTextContent('No messages yet')
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    expect(screen.getByText(t('en', 'diagnostic.timeout')))
+      .toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    expect(screen.getByRole('tabpanel', { name: 'Result' }))
+      .toHaveTextContent('No result yet')
+  })
+
   it('does not create a run when JavaScript parsing fails', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ javascript: 'const =' })
@@ -720,14 +778,34 @@ describe('App orchestration', () => {
     },
   )
 
-  it('runs on Ctrl+Enter and removes the global listener on unmount', () => {
+  it.each([
+    ['Ctrl+Enter', { ctrlKey: true }],
+    ['Meta+Enter', { metaKey: true }],
+  ])('cancels %s in CodeMirror and runs exactly once', (_label, modifier) => {
+    seedProject()
+    const randomUUID = vi.spyOn(window.crypto, 'randomUUID')
+    render(<App />)
+    const emptyFrame = screen.getByTitle('Preview')
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      ...modifier,
+      bubbles: true,
+      cancelable: true,
+    })
+
+    act(() => {
+      screen.getByLabelText('JAVASCRIPT code editor').dispatchEvent(event)
+    })
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(randomUUID).toHaveBeenCalledOnce()
+    expect(screen.getByTitle('Preview')).not.toBe(emptyFrame)
+  })
+
+  it('removes the global shortcut listener on unmount', () => {
     seedProject()
     const view = render(<App />)
-    const emptyFrame = screen.getByTitle('Preview')
-
-    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
-    expect(screen.getByTitle('Preview')).not.toBe(emptyFrame)
-
     const removeEventListener = vi.spyOn(window, 'removeEventListener')
     view.unmount()
     expect(removeEventListener).toHaveBeenCalledWith('keydown', expect.any(Function))

@@ -7,7 +7,6 @@ import { Prec, StateEffect } from '@codemirror/state'
 import { keymap, EditorView } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
-import { detectLanguage } from '../i18n/i18n.js'
 import { normalizeDiagnostic } from '../diagnostics/diagnostics.js'
 
 const languageExtensions = {
@@ -51,8 +50,7 @@ export function collectSyntaxDiagnostics(state, language) {
   return diagnostics
 }
 
-function lintDiagnostics(state, language, diagnostics) {
-  const locale = detectLanguage(navigator.language)
+function lintDiagnostics(state, language, diagnostics, interfaceLanguage) {
   const parserDiagnostics = collectSyntaxDiagnostics(state, language)
   const displayedDiagnostics = [...parserDiagnostics, ...diagnostics]
     .filter((diagnostic) =>
@@ -66,7 +64,7 @@ function lintDiagnostics(state, language, diagnostics) {
     seen.add(key)
     return true
   }).map((diagnostic) => {
-    const localized = normalizeDiagnostic(diagnostic, locale)
+    const localized = normalizeDiagnostic(diagnostic, interfaceLanguage)
     return {
       from: diagnostic.from,
       to: diagnostic.to,
@@ -83,7 +81,12 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     languageExtensions[language],
     oneDark,
     lintGutter(),
-    linter((view) => lintDiagnostics(view.state, language, callbacksRef.current.diagnostics), {
+    linter((view) => lintDiagnostics(
+      view.state,
+      language,
+      callbacksRef.current.diagnostics,
+      callbacksRef.current.interfaceLanguage,
+    ), {
       delay: 0,
       needsRefresh: (update) => update.transactions.some((transaction) =>
         transaction.effects.some((effect) => effect.is(diagnosticsChangedEffect))),

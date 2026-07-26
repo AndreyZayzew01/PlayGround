@@ -29,6 +29,17 @@ describe('diagnostics', () => {
     expect(JSON.stringify(item)).not.toContain('__PLAYGROUND_TIMEOUT__')
   })
 
+  it('does not treat a browser error message as a timeout without its code', () => {
+    const item = normalizeDiagnostic({
+      source: 'javascript',
+      severity: 'error',
+      message: 'Error: __PLAYGROUND_TIMEOUT__',
+    }, 'en')
+
+    expect(item.explanation).toBe('Code execution error')
+    expect(item.message).toBe('Error: __PLAYGROUND_TIMEOUT__')
+  })
+
   it('deduplicates by normalized message and location', () => {
     const repeated = {
       source: 'runtime',

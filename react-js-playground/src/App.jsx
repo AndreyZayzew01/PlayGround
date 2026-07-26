@@ -225,6 +225,10 @@ function App() {
           severity: event.severity || 'error',
         }, projectRef.current[source]),
       ])
+      if (event.code === 'runtime.timeout') {
+        runRef.current = null
+        setRun(null)
+      }
       return
     }
     if (event.type === 'result') setResult(event.value)

@@ -1,5 +1,6 @@
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { afterEach, describe, expect, it } from 'vitest'
+import { instrumentJavaScript } from './codeInstrumenter.js'
 import { PREVIEW_DOCUMENT } from './previewDocument.js'
 
 const openPreviewDocuments = []
@@ -98,7 +99,10 @@ describe('PREVIEW_DOCUMENT', () => {
       'const deadline = performance.now() + payload.timeoutMs',
     )
     expect(PREVIEW_DOCUMENT).toContain(
-      'const guard = () => performance.now() > deadline',
+      'const timeoutSentinel = {}',
+    )
+    expect(PREVIEW_DOCUMENT).toContain(
+      'if (performance.now() > deadline) throw timeoutSentinel',
     )
     expect(PREVIEW_DOCUMENT).toContain('payload.guardIdentifier')
     expect(PREVIEW_DOCUMENT).toContain('"use strict";\\n${payload.javascript}\\n//# sourceURL=playground-user.js')
@@ -106,14 +110,17 @@ describe('PREVIEW_DOCUMENT', () => {
     expect(PREVIEW_DOCUMENT).toContain("post('complete')")
   })
 
-  it('converts timeout failures without exposing the guard identifier', () => {
+  it('recognizes timeouts only by closure-private sentinel identity', () => {
     expect(PREVIEW_DOCUMENT).toContain(
-      "if (message === '__PLAYGROUND_TIMEOUT__') return timeoutError()",
+      'error === timeoutSentinel ? timeoutError() : normalizeError(error)',
     )
     expect(PREVIEW_DOCUMENT).toContain("name: 'TimeoutError'")
     expect(PREVIEW_DOCUMENT).toContain("code: 'runtime.timeout'")
     expect(PREVIEW_DOCUMENT).toContain("message: 'Execution timed out'")
     expect(PREVIEW_DOCUMENT).toContain('stack: null')
+    expect(PREVIEW_DOCUMENT).not.toContain(
+      "message === '__PLAYGROUND_TIMEOUT__'",
+    )
     expect(PREVIEW_DOCUMENT).not.toContain('guardIdentifier: payload.guardIdentifier')
   })
 
@@ -196,16 +203,14 @@ describe('PREVIEW_DOCUMENT', () => {
 
   it('normalizes a top-level timeout and still completes', async () => {
     const { document, messages } = createPreviewDocument()
+    const instrumented = instrumentJavaScript(
+      'while (true) {}',
+      baseRun.guardIdentifier,
+    )
     deliverRun(document, {
       ...baseRun,
       timeoutMs: 1,
-      javascript: `
-        while (true) {
-          if (__playgroundGuard_test()) {
-            throw new Error('__PLAYGROUND_TIMEOUT__')
-          }
-        }
-      `,
+      javascript: instrumented.code,
     })
 
     const error = await waitForMessage(
@@ -224,6 +229,31 @@ describe('PREVIEW_DOCUMENT', () => {
     expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
     expect(messages.filter(({ type }) => type === 'runtime-error')).toHaveLength(1)
     expect(messages.filter(({ type }) => type === 'complete')).toHaveLength(1)
+  })
+
+  it.each([
+    ['thrown error', "throw new Error('__PLAYGROUND_TIMEOUT__')"],
+    [
+      'rejected promise',
+      "await Promise.reject(new Error('__PLAYGROUND_TIMEOUT__'))",
+    ],
+  ])('preserves a spoofed timeout string from a %s', async (
+    _label,
+    javascript,
+  ) => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, { ...baseRun, javascript })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'runtime-error',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'Error',
+      message: '__PLAYGROUND_TIMEOUT__',
+    }))
+    expect(error).not.toHaveProperty('code')
   })
 
   it.each([
@@ -284,7 +314,7 @@ describe('PREVIEW_DOCUMENT', () => {
       })
       window.dispatchEvent(rejection)`,
     ],
-  ])('normalizes a deferred timeout from %s', async (
+  ])('preserves a deferred browser failure from %s', async (
     _label,
     eventType,
     scheduleFailure,
@@ -301,13 +331,10 @@ describe('PREVIEW_DOCUMENT', () => {
     )
 
     expect(error).toEqual(expect.objectContaining({
-      name: 'TimeoutError',
-      code: 'runtime.timeout',
-      message: 'Execution timed out',
-      stack: null,
+      name: 'Error',
+      message: '__PLAYGROUND_TIMEOUT__',
     }))
-    expect(JSON.stringify(error)).not.toContain('__PLAYGROUND_TIMEOUT__')
-    expect(JSON.stringify(error)).not.toContain('__playgroundGuard_test')
+    expect(error).not.toHaveProperty('code')
     expect(messages.filter(({ type }) => type === eventType)).toHaveLength(1)
   })
 })

@@ -127,8 +127,6 @@ function previewBootstrap() {
 
   function normalizeError(error, location = {}) {
     const message = safeErrorMessage(error)
-    if (message === '__PLAYGROUND_TIMEOUT__') return timeoutError()
-
     const name = readProperty(error, 'name')
     const stack = readProperty(error, 'stack')
     return {
@@ -216,11 +214,14 @@ function previewBootstrap() {
   async function executeRun() {
     document.body.innerHTML = payload.html
     style.textContent = payload.css
+    const timeoutSentinel = {}
 
     try {
       const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
       const deadline = performance.now() + payload.timeoutMs
-      const guard = () => performance.now() > deadline
+      const guard = () => {
+        if (performance.now() > deadline) throw timeoutSentinel
+      }
       const execute = new AsyncFunction(
         payload.guardIdentifier,
         `"use strict";\n${payload.javascript}\n//# sourceURL=playground-user.js`,
@@ -228,7 +229,10 @@ function previewBootstrap() {
       const result = await execute(guard)
       post('result', { value: serialize(result) })
     } catch (error) {
-      post('runtime-error', normalizeError(error))
+      post(
+        'runtime-error',
+        error === timeoutSentinel ? timeoutError() : normalizeError(error),
+      )
     } finally {
       post('complete')
     }

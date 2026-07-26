@@ -15,7 +15,7 @@ function syntaxDiagnostic(error) {
 }
 
 function addLoopGuard(output, node, guardIdentifier) {
-  const guard = `if (${guardIdentifier}()) { throw new Error('__PLAYGROUND_TIMEOUT__') }`
+  const guard = `${guardIdentifier}();`
   if (node.body.type === 'BlockStatement') {
     output.appendLeft(node.body.start + 1, guard)
     return

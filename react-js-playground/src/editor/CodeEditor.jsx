@@ -31,6 +31,7 @@ export async function formatSource(language, source) {
 
 export function CodeEditor({
   language,
+  interfaceLanguage,
   value,
   onChange,
   diagnostics = [],
@@ -43,11 +44,32 @@ export function CodeEditor({
   const viewRef = useRef(null)
   const externalUpdateRef = useRef(false)
   const initialSettingsRef = useRef({ language, value })
-  const callbacksRef = useRef({ onChange, onDiagnosticsChange, onFormat, onRun, diagnostics })
+  const callbacksRef = useRef({
+    onChange,
+    onDiagnosticsChange,
+    onFormat,
+    onRun,
+    diagnostics,
+    interfaceLanguage,
+  })
 
   useEffect(() => {
-    callbacksRef.current = { onChange, onDiagnosticsChange, onFormat, onRun, diagnostics }
-  }, [diagnostics, onChange, onDiagnosticsChange, onFormat, onRun])
+    callbacksRef.current = {
+      onChange,
+      onDiagnosticsChange,
+      onFormat,
+      onRun,
+      diagnostics,
+      interfaceLanguage,
+    }
+  }, [
+    diagnostics,
+    interfaceLanguage,
+    onChange,
+    onDiagnosticsChange,
+    onFormat,
+    onRun,
+  ])
 
   useEffect(() => {
     const { language: initialLanguage, value: initialValue } = initialSettingsRef.current
@@ -79,7 +101,7 @@ export function CodeEditor({
 
   useEffect(() => {
     if (viewRef.current) viewRef.current.dispatch({ effects: diagnosticsChangedEffect.of(null) })
-  }, [diagnostics])
+  }, [diagnostics, interfaceLanguage])
 
   useEffect(() => {
     const view = viewRef.current

@@ -16,9 +16,9 @@ describe('instrumentJavaScript', () => {
 
     expect(result.syntaxDiagnostics).toEqual([])
     expect(result.code).toContain('return (')
-    expect(result.code).toContain(
-      "if (__guard()) { throw new Error('__PLAYGROUND_TIMEOUT__') }",
-    )
+    expect(result.code).toContain('__guard()')
+    expect(result.code).not.toContain('__PLAYGROUND_TIMEOUT__')
+    expect(result.code).not.toContain('throw new Error')
   })
 
   it.each([

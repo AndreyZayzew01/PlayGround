@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { EditorGrid } from './EditorGrid.jsx'
 
 const props = {
-  project: { html: '', css: '', javascript: '' },
+  project: { html: '', css: '', javascript: '', language: 'en' },
   diagnostics: [],
   reveal: null,
   activeEditor: 'html',

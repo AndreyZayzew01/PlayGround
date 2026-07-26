@@ -1,7 +1,6 @@
 import { t } from '../i18n/i18n.js'
 
 const referencePattern = /^(?:ReferenceError:\s*)?(.+?) is not defined$/
-const timeoutMessage = '__PLAYGROUND_TIMEOUT__'
 
 const cleanMessage = (message) => String(message).replace(/\s+/g, ' ').trim()
 
@@ -15,9 +14,6 @@ function explain(input, language) {
   const referenceMatch = normalized.match(referencePattern)
   if (referenceMatch) {
     return t(language, 'diagnostic.undefinedName', { name: referenceMatch[1] })
-  }
-  if (normalized.includes(timeoutMessage)) {
-    return t(language, 'diagnostic.timeout')
   }
   return t(language, 'diagnostic.unknown')
 }
