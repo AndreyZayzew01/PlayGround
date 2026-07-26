@@ -91,6 +91,7 @@ export function CodeEditor({
       selection: { anchor: reveal.from, head: reveal.to },
       effects: EditorView.scrollIntoView(reveal.from, { y: 'center' }),
     })
+    view.focus()
   }, [language, reveal])
 
   return <div ref={containerRef} />

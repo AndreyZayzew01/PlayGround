@@ -100,6 +100,7 @@ describe('CodeEditor', () => {
 
     await waitFor(() => {
       expect(scrollIntoView).toHaveBeenCalledWith(8, { y: 'center' })
+      expect(screen.getByLabelText('CSS code editor')).toHaveFocus()
     })
   })
 
