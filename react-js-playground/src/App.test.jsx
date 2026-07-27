@@ -585,7 +585,13 @@ describe('App orchestration', () => {
       .not.toHaveTextContent('No errors yet')
   })
 
-  it('maps a runtime error to user source and focuses it from the error list', async () => {
+  it.each([
+    ['window error', 'runtime-error'],
+    ['unhandled rejection', 'unhandled-rejection'],
+  ])('maps an asynchronous %s to user source and focuses it', async (
+    _label,
+    eventType,
+  ) => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const source = 'let i = 0; while (i++ < 1) { user() }'
     seedProject({ javascript: source })
@@ -596,7 +602,7 @@ describe('App orchestration', () => {
     const run = acceptRun(frame)
     const generatedColumn = run.javascript.indexOf('user') + 1
     emitRunEvent(frame, run, {
-      type: 'runtime-error',
+      type: eventType,
       source: 'javascript',
       severity: 'error',
       name: 'ReferenceError',

@@ -376,6 +376,147 @@ describe('PREVIEW_DOCUMENT', () => {
     }))
   })
 
+  it('extracts a user-code position from an asynchronous window error', async () => {
+    const { document, messages } = createPreviewDocument()
+    const instrumented = instrumentJavaScript(
+      'setTimeout(() => user(), 0)',
+      baseRun.guardIdentifier,
+    )
+    deliverRun(document, {
+      ...baseRun,
+      javascript: instrumented.code,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type, message }) =>
+        type === 'runtime-error' && message === 'user is not defined',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'ReferenceError',
+      line: 1,
+      column: instrumented.code.indexOf('user') + 1,
+    }))
+  })
+
+  it('extracts a user-code position from an asynchronous rejection reason', async () => {
+    const { document, messages } = createPreviewDocument()
+    const instrumented = instrumentJavaScript(`
+      Promise.resolve().then(() => {
+        const reason = new Error('promise callback failed')
+        const rejection = new Event('unhandledrejection')
+        Object.defineProperty(rejection, 'reason', { value: reason })
+        window.dispatchEvent(rejection)
+      })
+      return 'scheduled'
+    `, baseRun.guardIdentifier)
+    deliverRun(document, {
+      ...baseRun,
+      javascript: instrumented.code,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'unhandled-rejection',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'Error',
+      message: 'promise callback failed',
+      line: 3,
+      column: 24,
+    }))
+  })
+
+  it.each([
+    ['parenthesized Chromium frame', '    at callback (playground-user.js:7:11)'],
+    ['async Chromium frame', '    at async playground-user.js:7:11'],
+    ['URL-qualified Chromium frame', '    at callback (http://sandbox/playground-user.js:7:11)'],
+    ['Firefox-style frame', 'callback@playground-user.js:7:11'],
+  ])('extracts a position from a %s', async (_label, frame) => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        const reason = new Error('variant')
+        reason.stack = 'Error: variant\\n${frame}'
+        const rejection = new Event('unhandledrejection')
+        Object.defineProperty(rejection, 'reason', { value: reason })
+        window.dispatchEvent(rejection)
+        return 'reported'
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'unhandled-rejection',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      line: 4,
+      column: 11,
+    }))
+  })
+
+  it('does not expose raw wrapper coordinates from an unrelated error event', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        const error = new Error('outside event')
+        error.stack = 'Error: outside event\\n    at helper (application.js:9:4)'
+        window.dispatchEvent(new ErrorEvent('error', {
+          error,
+          filename: 'application.js',
+          lineno: 99,
+          colno: 7,
+        }))
+        return 'reported'
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type, message }) =>
+        type === 'runtime-error' && message === 'outside event',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      line: null,
+      column: null,
+    }))
+  })
+
+  it('corrects a validated playground filename fallback', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        const error = new Error('fallback')
+        error.stack = 'Error: fallback\\n    at helper (application.js:9:4)'
+        window.dispatchEvent(new ErrorEvent('error', {
+          error,
+          filename: 'playground-user.js',
+          lineno: 7,
+          colno: 11,
+        }))
+        return 'reported'
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type, message }) =>
+        type === 'runtime-error' && message === 'fallback',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      line: 4,
+      column: 11,
+    }))
+  })
+
   it.each([
     ['thrown', 'throw hostile'],
     ['rejected', 'await Promise.reject(hostile)'],

@@ -142,22 +142,49 @@ function previewBootstrap() {
     }
   }
 
+  function normalizeUserLocation(line, column) {
+    const userLine = Number(line) - ASYNC_FUNCTION_LINE_OFFSET
+    const userColumn = Number(column)
+    if (
+      Number.isInteger(userLine) &&
+      userLine > 0 &&
+      Number.isInteger(userColumn) &&
+      userColumn > 0
+    ) {
+      return { line: userLine, column: userColumn }
+    }
+    return {}
+  }
+
   function userCodeLocation(error) {
     const stack = readProperty(error, 'stack')
     if (typeof stack !== 'string') return {}
 
     for (const frame of stack.split('\n')) {
       const match = frame.match(
-        /(?:^|[\s(@])playground-user\.js:(\d+):(\d+)(?=$|[\s)])/,
+        /(?:^|[/\s(@])playground-user\.js:(\d+):(\d+)(?=$|[\s)])/,
       )
       if (!match) continue
-      const line = Number(match[1]) - ASYNC_FUNCTION_LINE_OFFSET
-      const column = Number(match[2])
-      if (Number.isInteger(line) && line > 0 && Number.isInteger(column) && column > 0) {
-        return { line, column }
-      }
+      return normalizeUserLocation(match[1], match[2])
     }
     return {}
+  }
+
+  function errorEventLocation(event, error) {
+    const stackLocation = userCodeLocation(error)
+    if (Number.isInteger(stackLocation.line)) return stackLocation
+
+    const filename = readProperty(event, 'filename')
+    if (
+      typeof filename !== 'string' ||
+      !/(?:^|\/)playground-user\.js$/.test(filename)
+    ) {
+      return {}
+    }
+    return normalizeUserLocation(
+      readProperty(event, 'lineno'),
+      readProperty(event, 'colno'),
+    )
   }
 
   function timeoutError() {
@@ -196,19 +223,19 @@ function previewBootstrap() {
   }
 
   window.addEventListener('error', (event) => {
+    const error = readProperty(event, 'error') ?? readProperty(event, 'message')
     post('runtime-error', normalizeError(
-      readProperty(event, 'error') ?? readProperty(event, 'message'),
-      {
-        line: readProperty(event, 'lineno'),
-        column: readProperty(event, 'colno'),
-      },
+      error,
+      errorEventLocation(event, error),
     ))
   })
 
   window.addEventListener('unhandledrejection', (event) => {
-    post('unhandled-rejection', normalizeError(
-      readProperty(event, 'reason'),
-    ))
+    const reason = readProperty(event, 'reason')
+    post(
+      'unhandled-rejection',
+      normalizeError(reason, userCodeLocation(reason)),
+    )
   })
 
   function isRunPayload(data) {
