@@ -545,7 +545,7 @@ describe('App orchestration', () => {
       .not.toHaveTextContent('No errors yet')
   })
 
-  it('preserves the last successful preview and credentials after a parse failure', async () => {
+  it('preserves active runtime diagnostics and output after a parse failure', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ javascript: 'console.log("ready")\n5' })
     render(<App />)
@@ -562,6 +562,18 @@ describe('App orchestration', () => {
       type: 'result',
       value: 5,
     })
+    for (let occurrence = 0; occurrence < 2; occurrence += 1) {
+      emitRunEvent(successfulFrame, successfulRun, {
+        type: 'unhandled-rejection',
+        source: 'javascript',
+        severity: 'error',
+        name: 'Error',
+        message: 'async failure',
+        line: null,
+        column: null,
+        stack: 'Error: async failure',
+      })
+    }
 
     replaceEditor('javascript', 'const =')
     await user.click(screen.getByRole('button', { name: 'Run' }))
@@ -581,8 +593,22 @@ describe('App orchestration', () => {
     expect(screen.getByRole('tabpanel', { name: 'Console' }))
       .toHaveTextContent('still active')
     await user.click(screen.getByRole('tab', { name: /Errors/ }))
-    expect(screen.getByRole('tabpanel', { name: /Errors/ }))
-      .not.toHaveTextContent('No errors yet')
+    const failedPreparationErrors = screen.getByRole('tabpanel', { name: /Errors/ })
+    const retainedRuntime = within(failedPreparationErrors)
+      .getAllByRole('button', { name: /async failure/ })
+    expect(retainedRuntime).toHaveLength(1)
+    expect(retainedRuntime[0]).toHaveTextContent('×2')
+    expect(failedPreparationErrors).toHaveTextContent('Unexpected token')
+
+    replaceEditor('javascript', '6')
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const recoveredFrame = screen.getByTitle('Preview')
+    expect(recoveredFrame).not.toBe(successfulFrame)
+    acceptRun(recoveredFrame)
+
+    expect(screen.queryByText('Error: async failure')).not.toBeInTheDocument()
+    expect(screen.getByRole('tabpanel', { name: 'Errors' }))
+      .toHaveTextContent('No errors yet')
   })
 
   it.each([

@@ -96,6 +96,7 @@ function App() {
     css: [],
     javascript: [],
   })
+  const [preparationDiagnostics, setPreparationDiagnostics] = useState([])
   const [runtimeDiagnostics, setRuntimeDiagnostics] = useState([])
   const [result, setResult] = useState(null)
   const [saveStatus, setSaveStatus] = useState('saved')
@@ -134,7 +135,7 @@ function App() {
       identity.guardIdentifier,
     )
 
-    setRuntimeDiagnostics([
+    setPreparationDiagnostics([
       ...sanitized.warnings,
       ...instrumented.syntaxDiagnostics,
     ])
@@ -143,6 +144,7 @@ function App() {
       return
     }
 
+    setRuntimeDiagnostics([])
     setLogs([])
     setResult(null)
     setReveal(null)
@@ -384,6 +386,7 @@ function App() {
     ...staticDiagnostics.html,
     ...staticDiagnostics.css,
     ...staticDiagnostics.javascript,
+    ...preparationDiagnostics,
     ...runtimeDiagnostics,
   ], project.language)
 
