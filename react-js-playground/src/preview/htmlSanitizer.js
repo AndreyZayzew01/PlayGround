@@ -64,19 +64,60 @@ function warning(code, message, variables) {
   }
 }
 
+function securityNormalizeUrl(value) {
+  return [...value]
+    .filter((character) => !isUrlWhitespace(character))
+    .join('')
+}
+
 function isSafeUrl(value) {
-  const normalized = [...value].filter((character) => !isUrlWhitespace(character)).join('')
-  const scheme = normalized.match(/^([a-z][a-z\d+.-]*):/i)?.[1]?.toLowerCase()
-  return !scheme || SAFE_URL_SCHEMES.has(scheme)
+  const normalized = securityNormalizeUrl(value)
+  const colonIndex = normalized.indexOf(':')
+  const pathIndex = normalized.search(/[/?#]/)
+  if (colonIndex < 0 || (pathIndex >= 0 && pathIndex < colonIndex)) return true
+
+  const scheme = normalized.slice(0, colonIndex)
+  if (!/^[a-z][a-z\d+.-]*$/i.test(scheme)) return false
+  return SAFE_URL_SCHEMES.has(scheme.toLowerCase())
+}
+
+function srcsetTokens(candidate) {
+  const tokens = []
+  let token = ''
+  for (const character of candidate.trim()) {
+    if (isUrlWhitespace(character)) {
+      if (token) {
+        tokens.push(token)
+        token = ''
+      }
+      continue
+    }
+    token += character
+  }
+  if (token) tokens.push(token)
+  return tokens
+}
+
+function isValidSrcsetDescriptor(descriptor) {
+  if (/^[1-9]\d*w$/.test(descriptor)) return true
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)x$/.test(descriptor)) return false
+  return Number.parseFloat(descriptor) > 0
+}
+
+function isSafeSrcsetCandidate(candidate) {
+  const tokens = srcsetTokens(candidate)
+  if (tokens.length < 1 || tokens.length > 2) return false
+  if (!isSafeUrl(securityNormalizeUrl(candidate)) || !isSafeUrl(tokens[0])) {
+    return false
+  }
+  return tokens.length === 1 || isValidSrcsetDescriptor(tokens[1])
 }
 
 function isSafeUrlAttribute(name, value) {
   if (name !== 'srcset') return isSafeUrl(value)
   return value
     .split(',')
-    .map((candidate) => candidate.trim())
-    .filter(Boolean)
-    .every((candidate) => isSafeUrl(candidate.split(/\s+/)[0]))
+    .every(isSafeSrcsetCandidate)
 }
 
 export function sanitizeHtml(source) {

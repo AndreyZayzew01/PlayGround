@@ -111,4 +111,57 @@ describe('sanitizeHtml', () => {
     )
     expect(safe.warnings).toEqual([])
   })
+
+  it.each([
+    ['line feed entity', 'java&#x0A;script:alert(1) 1x'],
+    ['tab entity', 'java&#x09;script:alert(1) 1x'],
+    ['carriage return entity', 'java&#x0D;script:alert(1) 1x'],
+    ['form feed entity', 'java&#x0C;script:alert(1) 1x'],
+    ['NUL entity', 'java&#x00;script:alert(1) 1x'],
+    ['C1 control entity', 'java&#x85;script:alert(1) 1x'],
+    ['non-breaking space entity', 'java&#xA0;script:alert(1) 1x'],
+    ['Unicode em space entity', 'java&#x2003;script:alert(1) 1x'],
+  ])('removes srcset with %s inside an executable scheme', (_label, candidate) => {
+    const result = sanitizeHtml(`<img srcset="${candidate}">`)
+
+    expect(result.html).toBe('<img>')
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        code: 'html.unsafeUrl',
+        variables: { name: 'srcset' },
+      }),
+    ])
+  })
+
+  it.each([
+    [
+      'first candidate',
+      'java&#x0A;script:alert(1) 1x, https://example.com/safe.png 2x',
+    ],
+    [
+      'second candidate',
+      '/safe.png 1x, java&#x09;script:alert(1) 2x',
+    ],
+  ])('removes the whole srcset for an unsafe %s', (_label, value) => {
+    const result = sanitizeHtml(`<img srcset="${value}">`)
+
+    expect(result.html).toBe('<img>')
+    expect(result.warnings).toHaveLength(1)
+    expect(result.warnings[0]).toEqual(expect.objectContaining({
+      code: 'html.unsafeUrl',
+      variables: { name: 'srcset' },
+    }))
+  })
+
+  it('keeps unambiguous relative and HTTPS srcset descriptors', () => {
+    const value = [
+      '/small.png 1x',
+      'https://example.com/large.png 2x',
+      'images/wide.png 100w',
+    ].join(', ')
+    const result = sanitizeHtml(`<img srcset="${value}">`)
+
+    expect(result.html).toBe(`<img srcset="${value}">`)
+    expect(result.warnings).toEqual([])
+  })
 })
