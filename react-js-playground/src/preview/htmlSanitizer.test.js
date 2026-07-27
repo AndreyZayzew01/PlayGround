@@ -90,4 +90,25 @@ describe('sanitizeHtml', () => {
         'html.unsafeUrl',
       ])
   })
+
+  it('validates every URL candidate in srcset', () => {
+    const unsafe = sanitizeHtml(
+      '<img srcset="https://example.com/safe.png 1x, javascript:alert(1) 2x">',
+    )
+    const safe = sanitizeHtml(
+      '<img srcset="/small.png 1x, https://example.com/large.png 2x">',
+    )
+
+    expect(unsafe.html).toBe('<img>')
+    expect(unsafe.warnings).toEqual([
+      expect.objectContaining({
+        code: 'html.unsafeUrl',
+        variables: { name: 'srcset' },
+      }),
+    ])
+    expect(safe.html).toBe(
+      '<img srcset="/small.png 1x, https://example.com/large.png 2x">',
+    )
+    expect(safe.warnings).toEqual([])
+  })
 })

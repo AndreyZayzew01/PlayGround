@@ -70,6 +70,15 @@ function isSafeUrl(value) {
   return !scheme || SAFE_URL_SCHEMES.has(scheme)
 }
 
+function isSafeUrlAttribute(name, value) {
+  if (name !== 'srcset') return isSafeUrl(value)
+  return value
+    .split(',')
+    .map((candidate) => candidate.trim())
+    .filter(Boolean)
+    .every((candidate) => isSafeUrl(candidate.split(/\s+/)[0]))
+}
+
 export function sanitizeHtml(source) {
   const document = new DOMParser().parseFromString(`<body>${source}</body>`, 'text/html')
   const warnings = []
@@ -116,7 +125,12 @@ export function sanitizeHtml(source) {
           element.removeAttribute(attribute.name)
           continue
         }
-        if (!URL_ATTRIBUTES.has(attributeName) || isSafeUrl(attribute.value)) continue
+        if (
+          !URL_ATTRIBUTES.has(attributeName) ||
+          isSafeUrlAttribute(attributeName, attribute.value)
+        ) {
+          continue
+        }
         warnings.push(warning(
           'html.unsafeUrl',
           `Unsafe URL in ${attribute.name} was removed`,
