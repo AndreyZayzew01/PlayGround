@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { CodeEditor } from './CodeEditor.jsx'
 
 const editorLanguages = ['html', 'css', 'javascript']
@@ -14,17 +15,42 @@ export function EditorGrid({
   onRun,
   labels,
 }) {
+  const tabRefs = useRef([])
+
+  function handleTabKeyDown(event, currentIndex) {
+    let nextIndex = null
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % editorLanguages.length
+    }
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + editorLanguages.length) % editorLanguages.length
+    }
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = editorLanguages.length - 1
+    if (nextIndex === null) return
+
+    event.preventDefault()
+    onActiveEditorChange(editorLanguages[nextIndex])
+    tabRefs.current[nextIndex]?.focus()
+  }
+
   return (
     <div className="editor-grid">
       <div className="editor-grid__tabs" role="tablist" aria-label={labels.group}>
-        {editorLanguages.map((language) => (
+        {editorLanguages.map((language, index) => (
           <button
             key={language}
+            ref={(element) => {
+              tabRefs.current[index] = element
+            }}
             type="button"
+            id={`editor-tab-${language}`}
             role="tab"
             aria-selected={activeEditor === language}
             aria-controls={`editor-panel-${language}`}
+            tabIndex={activeEditor === language ? 0 : -1}
             onClick={() => onActiveEditorChange(language)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
             {labels[language]}
           </button>
@@ -42,7 +68,8 @@ export function EditorGrid({
             className={`editor-grid__panel${activeEditor === language ? ' editor-grid__panel--active' : ''}`}
             data-language={language}
             id={`editor-panel-${language}`}
-            role="region"
+            role="tabpanel"
+            aria-labelledby={`editor-tab-${language}`}
             aria-label={labels[language]}
           >
             <header>

@@ -684,7 +684,7 @@ describe('App orchestration', () => {
     })
     render(<App />)
 
-    await user.click(within(screen.getByRole('region', { name: 'HTML' }))
+    await user.click(within(screen.getByRole('tabpanel', { name: 'HTML' }))
       .getByRole('button', { name: 'Format' }))
     await waitFor(() => {
       expect(editorView('html').state.doc.toString()).toContain('\n')
@@ -699,7 +699,7 @@ describe('App orchestration', () => {
 
     const invalid = 'const ='
     replaceEditor('javascript', invalid)
-    await user.click(within(screen.getByRole('region', { name: 'JavaScript' }))
+    await user.click(within(screen.getByRole('tabpanel', { name: 'JavaScript' }))
       .getByRole('button', { name: 'Format' }))
     await waitFor(() => {
       expect(screen.getByText(t('en', 'notice.formatFailed'))).toBeInTheDocument()
@@ -717,7 +717,7 @@ describe('App orchestration', () => {
       .mockImplementationOnce(() => second.promise)
     seedProject({ html: '<main>first</main>' })
     render(<App />)
-    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+    const formatButton = within(screen.getByRole('tabpanel', { name: 'HTML' }))
       .getByRole('button', { name: 'Format' })
 
     await user.click(formatButton)
@@ -748,7 +748,7 @@ describe('App orchestration', () => {
       .mockImplementationOnce(() => second.promise)
     seedProject({ html: '<main>first</main>' })
     render(<App />)
-    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+    const formatButton = within(screen.getByRole('tabpanel', { name: 'HTML' }))
       .getByRole('button', { name: 'Format' })
 
     await user.click(formatButton)
@@ -775,7 +775,7 @@ describe('App orchestration', () => {
       .mockImplementationOnce(() => pending.promise)
     seedProject({ html: '<main>first</main>' })
     render(<App />)
-    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+    const formatButton = within(screen.getByRole('tabpanel', { name: 'HTML' }))
       .getByRole('button', { name: 'Format' })
 
     await user.click(formatButton)
@@ -800,7 +800,7 @@ describe('App orchestration', () => {
     seedProject({ html: defaultHtml })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<App />)
-    const formatButton = within(screen.getByRole('region', { name: 'HTML' }))
+    const formatButton = within(screen.getByRole('tabpanel', { name: 'HTML' }))
       .getByRole('button', { name: 'Format' })
 
     await user.click(formatButton)
