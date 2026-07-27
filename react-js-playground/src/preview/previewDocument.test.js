@@ -1,6 +1,7 @@
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { instrumentJavaScript } from './codeInstrumenter.js'
+import { sanitizeHtml } from './htmlSanitizer.js'
 import { PREVIEW_DOCUMENT } from './previewDocument.js'
 
 const openPreviewDocuments = []
@@ -179,6 +180,39 @@ describe('PREVIEW_DOCUMENT', () => {
 
     expect(messages).toHaveLength(messageCount)
     expect(document.window.document.body.innerHTML).toContain('preview-node')
+  })
+
+  it('cannot execute a nested iframe srcdoc after HTML preparation', async () => {
+    const { document, messages } = createPreviewDocument()
+    const prepared = sanitizeHtml(`
+      <template><iframe srcdoc="&lt;script&gt;parent.postMessage({ type: 'owned' }, '*')&lt;/script&gt;"></iframe></template>
+      <iframe srcdoc="&lt;script&gt;parent.postMessage({ type: 'owned' }, '*')&lt;/script&gt;"></iframe>
+      <p id="safe">Safe</p>
+    `)
+
+    deliverRun(document, {
+      ...baseRun,
+      html: prepared.html,
+      javascript: 'return "safe"',
+    })
+    await waitForMessage(messages, ({ type }) => type === 'complete')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    expect(prepared.warnings).toEqual([
+      expect.objectContaining({
+        code: 'html.unsafeElement',
+        variables: { name: 'iframe' },
+      }),
+      expect.objectContaining({
+        code: 'html.unsafeElement',
+        variables: { name: 'iframe' },
+      }),
+    ])
+    expect(document.window.document.querySelector('iframe')).toBeNull()
+    expect(document.window.document.querySelector('template')?.content.querySelector('iframe'))
+      .toBeNull()
+    expect(document.window.document.getElementById('safe')).toBeTruthy()
+    expect(messages.some(({ type }) => type === 'owned')).toBe(false)
   })
 
   it('caps the top-level console argument list at 100 entries', async () => {

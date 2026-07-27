@@ -40,6 +40,31 @@ describe('diagnostics', () => {
     expect(item.message).toBe('Error: __PLAYGROUND_TIMEOUT__')
   })
 
+  it.each([
+    ['html.unsafeElement', { name: 'iframe' }, 'Remove the unsafe <iframe> element from HTML'],
+    ['html.unsafeAttribute', { name: 'srcdoc' }, 'Remove the unsafe srcdoc attribute from HTML'],
+    ['html.unsafeUrl', { name: 'href' }, 'Use a safe URL in the href attribute'],
+  ])('localizes the %s sanitizer warning', (code, variables, explanation) => {
+    const english = normalizeDiagnostic({
+      source: 'html',
+      severity: 'warning',
+      code,
+      variables,
+      message: 'Sanitized HTML',
+    }, 'en')
+    const russian = normalizeDiagnostic({
+      source: 'html',
+      severity: 'warning',
+      code,
+      variables,
+      message: 'Sanitized HTML',
+    }, 'ru')
+
+    expect(english.explanation).toBe(explanation)
+    expect(russian.explanation).not.toBe(english.explanation)
+    expect(russian.explanation).not.toBe('Ошибка выполнения кода')
+  })
+
   it('deduplicates by normalized message and location', () => {
     const repeated = {
       source: 'runtime',
