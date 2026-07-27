@@ -7,7 +7,10 @@ import { EditorGrid } from './editor/EditorGrid.jsx'
 import { t } from './i18n/i18n.js'
 import { OutputPanel } from './output/OutputPanel.jsx'
 import { PreviewPane } from './preview/PreviewPane.jsx'
-import { instrumentJavaScript } from './preview/codeInstrumenter.js'
+import {
+  instrumentJavaScript,
+  mapGeneratedPosition,
+} from './preview/codeInstrumenter.js'
 import { sanitizeHtml } from './preview/htmlSanitizer.js'
 import {
   createRunDescriptor,
@@ -101,6 +104,7 @@ function App() {
   const [reveal, setReveal] = useState(null)
   const projectRef = useRef(initialLoad.project)
   const runRef = useRef(null)
+  const runPositionMapRef = useRef(null)
   const autoRunTimerRef = useRef(null)
   const formatGenerationRef = useRef(0)
   const workspaceRef = useRef(null)
@@ -130,26 +134,28 @@ function App() {
       identity.guardIdentifier,
     )
 
-    setLogs([])
-    setResult(null)
-    setReveal(null)
     setRuntimeDiagnostics([
       ...sanitized.warnings,
       ...instrumented.syntaxDiagnostics,
     ])
 
     if (instrumented.syntaxDiagnostics.length > 0) {
-      runRef.current = null
-      setRun(null)
       return
     }
 
+    setLogs([])
+    setResult(null)
+    setReveal(null)
     const descriptor = createRunDescriptor({
       html: sanitized.html,
       css: currentProject.css,
       javascript: instrumented.code,
     }, identity)
     runRef.current = descriptor
+    runPositionMapRef.current = {
+      runId: descriptor.runId,
+      mappings: instrumented.positionMap,
+    }
     setRun(descriptor)
   }, [cancelPendingAutoRun])
 
@@ -216,10 +222,22 @@ function App() {
       const source = editorLanguages.includes(event.source)
         ? event.source
         : 'javascript'
+      const positionMap = runPositionMapRef.current
+      const location = (
+        source === 'javascript' &&
+        positionMap?.runId === activeRun.runId
+      )
+        ? mapGeneratedPosition(
+            positionMap.mappings,
+            event.line,
+            event.column,
+          )
+        : { line: event.line, column: event.column }
       setRuntimeDiagnostics((current) => [
         ...current,
         addSourceRange({
           ...event,
+          ...location,
           message: combinePreviewErrorName(event.name, event.message),
           source,
           severity: event.severity || 'error',
@@ -227,6 +245,7 @@ function App() {
       ])
       if (event.code === 'runtime.timeout') {
         runRef.current = null
+        runPositionMapRef.current = null
         setRun(null)
       }
       return

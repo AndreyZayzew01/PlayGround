@@ -115,9 +115,8 @@ describe('PREVIEW_DOCUMENT', () => {
   })
 
   it('recognizes timeouts only by closure-private sentinel identity', () => {
-    expect(PREVIEW_DOCUMENT).toContain(
-      'error === timeoutSentinel ? timeoutError() : normalizeError(error)',
-    )
+    expect(PREVIEW_DOCUMENT).toContain('error === timeoutSentinel')
+    expect(PREVIEW_DOCUMENT).toContain('normalizeError(error, userCodeLocation(error))')
     expect(PREVIEW_DOCUMENT).toContain("name: 'TimeoutError'")
     expect(PREVIEW_DOCUMENT).toContain("code: 'runtime.timeout'")
     expect(PREVIEW_DOCUMENT).toContain("message: 'Execution timed out'")
@@ -331,6 +330,50 @@ describe('PREVIEW_DOCUMENT', () => {
       message: '__PLAYGROUND_TIMEOUT__',
     }))
     expect(error).not.toHaveProperty('code')
+  })
+
+  it('extracts a user-code position from a caught AsyncFunction stack', async () => {
+    const { document, messages } = createPreviewDocument()
+    const instrumented = instrumentJavaScript('user()', baseRun.guardIdentifier)
+    deliverRun(document, {
+      ...baseRun,
+      javascript: instrumented.code,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'runtime-error',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      name: 'ReferenceError',
+      message: 'user is not defined',
+      line: 1,
+      column: 1,
+    }))
+  })
+
+  it('does not infer a position from unrelated stack frames', async () => {
+    const { document, messages } = createPreviewDocument()
+    deliverRun(document, {
+      ...baseRun,
+      javascript: `
+        const failure = new Error('outside')
+        failure.stack = 'Error: outside\\n    at helper (application.js:9:4)'
+        throw failure
+      `,
+    })
+
+    const error = await waitForMessage(
+      messages,
+      ({ type }) => type === 'runtime-error',
+    )
+
+    expect(error).toEqual(expect.objectContaining({
+      message: 'outside',
+      line: null,
+      column: null,
+    }))
   })
 
   it.each([

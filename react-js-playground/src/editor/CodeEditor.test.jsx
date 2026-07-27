@@ -156,6 +156,42 @@ describe('CodeEditor', () => {
     })
   })
 
+  it('keeps a positioned runtime marker while focusing its revealed range', async () => {
+    const source = 'const user = missing'
+    const diagnostic = {
+      source: 'javascript',
+      severity: 'error',
+      message: 'ReferenceError: user is not defined',
+      from: 6,
+      to: 10,
+    }
+    const { rerender } = render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value={source}
+        diagnostics={[diagnostic]}
+      />,
+    )
+    rerender(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value={source}
+        diagnostics={[diagnostic]}
+        reveal={{ source: 'javascript', from: 6, to: 10 }}
+      />,
+    )
+
+    const editor = screen.getByLabelText('JAVASCRIPT code editor')
+    const view = EditorView.findFromDOM(editor)
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).toBeInTheDocument()
+      expect(editor).toHaveFocus()
+    })
+    expect(view.state.selection.main).toMatchObject({ from: 6, to: 10 })
+  })
+
   it.each([
     ['null offsets', { source: 'css', from: null, to: null }],
     ['unpositioned reveal', { source: 'css' }],

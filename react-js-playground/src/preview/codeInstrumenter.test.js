@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { instrumentJavaScript } from './codeInstrumenter.js'
+import {
+  instrumentJavaScript,
+  mapGeneratedPosition,
+} from './codeInstrumenter.js'
 
 describe('instrumentJavaScript', () => {
   it('returns the final expression', () => {
@@ -40,5 +43,28 @@ describe('instrumentJavaScript', () => {
       severity: 'error',
       line: 1,
     }))
+  })
+
+  it('maps positions after an injected same-line loop guard back to user source', () => {
+    const source = 'let i = 0; while (i++ < 1) { user() }'
+    const result = instrumentJavaScript(source, '__guard')
+    const generatedColumn = result.code.indexOf('user') + 1
+
+    expect(generatedColumn).toBeGreaterThan(source.indexOf('user') + 1)
+    expect(mapGeneratedPosition(
+      result.positionMap,
+      1,
+      generatedColumn,
+    )).toEqual({
+      line: 1,
+      column: source.indexOf('user') + 1,
+    })
+  })
+
+  it('maps a final-expression stack location before the inserted return prefix', () => {
+    const result = instrumentJavaScript('user()', '__guard')
+
+    expect(mapGeneratedPosition(result.positionMap, 1, 1))
+      .toEqual({ line: 1, column: 1 })
   })
 })

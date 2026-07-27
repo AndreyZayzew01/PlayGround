@@ -1,6 +1,7 @@
 function previewBootstrap() {
   const MAX_DEPTH = 4
   const MAX_ITEMS = 100
+  const ASYNC_FUNCTION_LINE_OFFSET = 3
   const style = document.getElementById('playground-style')
   const sendToParent = parent.postMessage.bind(parent)
   const now = performance.now.bind(performance)
@@ -141,6 +142,24 @@ function previewBootstrap() {
     }
   }
 
+  function userCodeLocation(error) {
+    const stack = readProperty(error, 'stack')
+    if (typeof stack !== 'string') return {}
+
+    for (const frame of stack.split('\n')) {
+      const match = frame.match(
+        /(?:^|[\s(@])playground-user\.js:(\d+):(\d+)(?=$|[\s)])/,
+      )
+      if (!match) continue
+      const line = Number(match[1]) - ASYNC_FUNCTION_LINE_OFFSET
+      const column = Number(match[2])
+      if (Number.isInteger(line) && line > 0 && Number.isInteger(column) && column > 0) {
+        return { line, column }
+      }
+    }
+    return {}
+  }
+
   function timeoutError() {
     return {
       source: 'javascript',
@@ -232,7 +251,9 @@ function previewBootstrap() {
     } catch (error) {
       post(
         'runtime-error',
-        error === timeoutSentinel ? timeoutError() : normalizeError(error),
+        error === timeoutSentinel
+          ? timeoutError()
+          : normalizeError(error, userCodeLocation(error)),
       )
     } finally {
       post('complete')

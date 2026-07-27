@@ -545,6 +545,81 @@ describe('App orchestration', () => {
       .not.toHaveTextContent('No errors yet')
   })
 
+  it('preserves the last successful preview and credentials after a parse failure', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ javascript: 'console.log("ready")\n5' })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const successfulFrame = screen.getByTitle('Preview')
+    const successfulRun = acceptRun(successfulFrame)
+    emitRunEvent(successfulFrame, successfulRun, {
+      type: 'console',
+      level: 'log',
+      args: ['successful output'],
+    })
+    emitRunEvent(successfulFrame, successfulRun, {
+      type: 'result',
+      value: 5,
+    })
+
+    replaceEditor('javascript', 'const =')
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(screen.getByTitle('Preview')).toBe(successfulFrame)
+    expect(screen.getByRole('tabpanel', { name: 'Console' }))
+      .toHaveTextContent('successful output')
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    expect(screen.getByRole('tabpanel', { name: 'Result' })).toHaveTextContent('5')
+
+    emitRunEvent(successfulFrame, successfulRun, {
+      type: 'console',
+      level: 'log',
+      args: ['still active'],
+    })
+    await user.click(screen.getByRole('tab', { name: 'Console' }))
+    expect(screen.getByRole('tabpanel', { name: 'Console' }))
+      .toHaveTextContent('still active')
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    expect(screen.getByRole('tabpanel', { name: /Errors/ }))
+      .not.toHaveTextContent('No errors yet')
+  })
+
+  it('maps a runtime error to user source and focuses it from the error list', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const source = 'let i = 0; while (i++ < 1) { user() }'
+    seedProject({ javascript: source })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const frame = screen.getByTitle('Preview')
+    const run = acceptRun(frame)
+    const generatedColumn = run.javascript.indexOf('user') + 1
+    emitRunEvent(frame, run, {
+      type: 'runtime-error',
+      source: 'javascript',
+      severity: 'error',
+      name: 'ReferenceError',
+      message: 'user is not defined',
+      line: 1,
+      column: generatedColumn,
+      stack: 'ReferenceError: user is not defined',
+    })
+
+    await user.click(screen.getByRole('tab', { name: /Errors/ }))
+    await user.click(screen.getByRole('button', {
+      name: /ReferenceError: user is not defined/,
+    }))
+
+    const view = editorView('javascript')
+    expect(view.state.selection.main.from).toBe(source.indexOf('user'))
+    expect(view.state.selection.main.to).toBe(source.indexOf('user') + 1)
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toHaveFocus()
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).toBeInTheDocument()
+    })
+  })
+
   it('preserves real-protocol error names and reveals only positioned errors', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ javascript: 'const value = 1\nvalue' })

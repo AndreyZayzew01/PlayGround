@@ -24,6 +24,37 @@ function addLoopGuard(output, node, guardIdentifier) {
   output.appendRight(node.body.end, '}')
 }
 
+export function mapGeneratedPosition(positionMap, line, column) {
+  if (
+    !Array.isArray(positionMap) ||
+    !Number.isInteger(line) ||
+    !Number.isInteger(column) ||
+    line < 1 ||
+    column < 1
+  ) {
+    return { line, column }
+  }
+
+  const segments = positionMap[line - 1]
+  if (!Array.isArray(segments) || segments.length === 0) {
+    return { line, column }
+  }
+
+  const generatedColumn = column - 1
+  let segment = segments[0]
+  for (const candidate of segments) {
+    if (candidate[0] > generatedColumn) break
+    segment = candidate
+  }
+  if (segment.length < 4) return { line, column }
+
+  const generatedDelta = Math.max(0, generatedColumn - segment[0])
+  return {
+    line: segment[2] + 1,
+    column: segment[3] + generatedDelta + 1,
+  }
+}
+
 export function instrumentJavaScript(source, guardIdentifier) {
   let ast
   try {
@@ -36,7 +67,11 @@ export function instrumentJavaScript(source, guardIdentifier) {
     })
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return { code: '', syntaxDiagnostics: [syntaxDiagnostic(error)] }
+      return {
+        code: '',
+        positionMap: [],
+        syntaxDiagnostics: [syntaxDiagnostic(error)],
+      }
     }
     throw error
   }
@@ -56,5 +91,9 @@ export function instrumentJavaScript(source, guardIdentifier) {
     output.appendRight(finalNode.expression.end, ')')
   }
 
-  return { code: output.toString(), syntaxDiagnostics: [] }
+  return {
+    code: output.toString(),
+    positionMap: output.generateDecodedMap({ hires: true }).mappings,
+    syntaxDiagnostics: [],
+  }
 }
