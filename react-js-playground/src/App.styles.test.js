@@ -11,10 +11,22 @@ const mobileCss = appCss.slice(
 )
 
 describe('responsive visual system', () => {
-  it('uses the project ratio and three desktop editor columns', () => {
+  it('uses the project ratio and resizable desktop panel columns', () => {
     expect(appCss).toMatch(/grid-template-rows:[^;]*var\(--editor-ratio\)/)
     expect(appCss).toMatch(
-      /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
+      /\.resizable-panel-group\s*\{[^}]*grid-template-columns:\s*var\(--panel-columns\)/,
+    )
+    expect(appCss).toMatch(
+      /\.vertical-resize-handle\s*\{[^}]*cursor:\s*col-resize/,
+    )
+    expect(appCss).toMatch(
+      /\.vertical-resize-handle:hover span,\s*\.vertical-resize-handle:focus-visible span\s*\{[^}]*background:\s*var\(--accent\)/,
+    )
+    expect(appCss).toMatch(
+      /\.vertical-resize-handle span\s*\{[^}]*transition:[^}]*background-color/,
+    )
+    expect(appCss).toMatch(
+      /\.vertical-resize-handle span\s*\{[^}]*width:\s*4px[^}]*height:\s*52px/,
     )
     expect(appCss).toContain('.workspace-separator')
   })
@@ -25,6 +37,15 @@ describe('responsive visual system', () => {
       /\.editor-grid__panel:not\(\.editor-grid__panel--active\)[^{]*\{[^}]*display:\s*none/,
     )
     expect(appCss).toMatch(/min-height:\s*44px/)
+    expect(mobileCss).toMatch(
+      /\.vertical-resize-handle\s*\{[^}]*display:\s*none/,
+    )
+    expect(mobileCss).toMatch(
+      /\.editor-grid__panels\s*\{[^}]*grid-template-columns:\s*1fr/,
+    )
+    expect(mobileCss).toMatch(
+      /\.app-output\s*\{[^}]*grid-template-columns:\s*1fr/,
+    )
   })
 
   it('keeps the mobile editor row directly controlled by the split ratio', () => {

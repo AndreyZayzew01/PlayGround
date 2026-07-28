@@ -198,6 +198,8 @@
 }
 
 .vertical-resize-handle {
+  position: relative;
+  z-index: 2;
   display: grid;
   width: 12px;
   min-width: 12px;
@@ -206,11 +208,28 @@
   touch-action: none;
 }
 
+.vertical-resize-handle::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
 .vertical-resize-handle span {
-  width: 3px;
-  height: 44px;
+  width: 4px;
+  height: 52px;
   border-radius: 999px;
   background: var(--border-strong);
+  transition:
+    height 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.vertical-resize-handle:hover span,
+.vertical-resize-handle:focus-visible span {
+  height: 72px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
 }
 
 .editor-grid__tabs {
@@ -769,7 +788,8 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  .vertical-resize-handle span {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
