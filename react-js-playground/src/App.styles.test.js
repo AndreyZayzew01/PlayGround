@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
+import { describe, expect, it } from 'vitest'
+
+const appCss = readFileSync(resolve(cwd(), 'src/App.css'), 'utf8')
+const indexCss = readFileSync(resolve(cwd(), 'src/index.css'), 'utf8')
+const mobileCss = appCss.slice(
+  appCss.indexOf('@media (max-width: 899px)'),
+  appCss.indexOf('@media (max-width: 560px)'),
+)
+
+describe('responsive visual system', () => {
+  it('uses the project ratio and three desktop editor columns', () => {
+    expect(appCss).toMatch(/grid-template-rows:[^;]*var\(--editor-ratio\)/)
+    expect(appCss).toMatch(
+      /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/,
+    )
+    expect(appCss).toContain('.workspace-separator')
+  })
+
+  it('switches to active-editor tabs below 900px with touch-sized controls', () => {
+    expect(appCss).toMatch(/@media\s*\(max-width:\s*899px\)/)
+    expect(appCss).toMatch(
+      /\.editor-grid__panel:not\(\.editor-grid__panel--active\)[^{]*\{[^}]*display:\s*none/,
+    )
+    expect(appCss).toMatch(/min-height:\s*44px/)
+  })
+
+  it('keeps the mobile editor row directly controlled by the split ratio', () => {
+    expect(mobileCss).toMatch(
+      /\.app-main\s*\{[^}]*grid-template-rows:\s*var\(--editor-ratio\)\s+44px\s+minmax\(540px,\s*auto\)/,
+    )
+    expect(mobileCss).not.toMatch(
+      /grid-template-rows:\s*minmax\([^,]+,\s*var\(--editor-ratio\)\)/,
+    )
+  })
+
+  it('keeps mobile editor actions and the separator touch-sized', () => {
+    expect(mobileCss).toMatch(
+      /\.editor-grid__panel\s*>\s*header button\s*\{[^}]*min-height:\s*44px/,
+    )
+    expect(mobileCss).toMatch(
+      /\.workspace-separator\s*\{[^}]*min-height:\s*44px/,
+    )
+    expect(mobileCss).not.toMatch(/\.workspace-separator::before\s*\{/)
+    expect(appCss).toMatch(
+      /\.workspace-separator span\s*\{[^}]*height:\s*4px/,
+    )
+  })
+
+  it('supports visible focus and reduced motion preferences', () => {
+    expect(indexCss).toContain(':focus-visible')
+    expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
+  })
+})
