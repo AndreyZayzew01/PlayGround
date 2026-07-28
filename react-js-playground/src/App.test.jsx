@@ -8,6 +8,8 @@ import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
 
+const MOBILE_MEDIA_QUERY = '(max-width: 899px)'
+
 if (!Range.prototype.getClientRects) {
   Object.defineProperty(Range.prototype, 'getClientRects', { value: () => [] })
 }
@@ -16,6 +18,17 @@ function seedProject(overrides = {}) {
   const project = { ...createDefaultProject('en'), autoRun: false, ...overrides }
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
   return project
+}
+
+function stubMobileViewport() {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({
+    matches: true,
+    media: MOBILE_MEDIA_QUERY,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })))
 }
 
 function editorView(language) {
@@ -90,6 +103,7 @@ describe('App orchestration', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('prepares a manual run and displays real preview console, diagnostics, and result events', async () => {
@@ -196,6 +210,35 @@ describe('App orchestration', () => {
       language: 'en',
     })
     expect(screen.getByText(t('en', 'toolbar.saved'))).toBeInTheDocument()
+  })
+
+  it('keeps persisted desktop widths unchanged during mobile resize events', () => {
+    const persistedWidths = {
+      editorWidths: [10, 45, 45],
+      previewWidth: 10,
+    }
+    seedProject(persistedWidths)
+    stubMobileViewport()
+    vi.stubGlobal('ResizeObserver', undefined)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 400,
+      left: 0,
+      right: 984,
+      top: 500,
+      width: 984,
+      x: 0,
+      y: 500,
+      toJSON: () => ({}),
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+    render(<App />)
+    fireEvent(window, new Event('resize'))
+    act(() => vi.advanceTimersByTime(300))
+
+    const saved = JSON.parse(setItem.mock.calls.at(-1)[1])
+    expect(saved).toMatchObject(persistedWidths)
   })
 
   it('exposes a horizontal separator and adjusts the split with the keyboard', () => {

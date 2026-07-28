@@ -1,4 +1,12 @@
-import { Children, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Children,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import PropTypes from 'prop-types'
 import {
   RESIZE_HANDLE_WIDTH,
@@ -10,6 +18,8 @@ import {
   widthsEqual,
 } from './panelWidths.js'
 import { VerticalResizeHandle } from './VerticalResizeHandle.jsx'
+
+const MOBILE_MEDIA_QUERY = '(max-width: 899px)'
 
 const sumThrough = (widths, index) =>
   index < 0 ? 0 : getSeparatorValue(widths, index)
@@ -31,6 +41,11 @@ export function ResizablePanelGroup({
     () => normalizeWidths(widths, defaultWidths),
     [widths, defaultWidths],
   )
+  const constraintInputsRef = useRef({
+    minimumWidths,
+    normalizedWidths,
+    onChange,
+  })
   const handleCount = panels.length - 1
   const columns = normalizedWidths
     .map((width, index) =>
@@ -55,28 +70,52 @@ export function ResizablePanelGroup({
     ))
   }
 
+  useLayoutEffect(() => {
+    constraintInputsRef.current = {
+      minimumWidths,
+      normalizedWidths,
+      onChange,
+    }
+  }, [minimumWidths, normalizedWidths, onChange])
+
   useEffect(() => {
     const container = containerRef.current
     if (!container) return undefined
+    const mediaQueryList = typeof window.matchMedia === 'function'
+      ? window.matchMedia(MOBILE_MEDIA_QUERY)
+      : null
     const syncConstraints = () => {
+      if (mediaQueryList?.matches) return
       const available = availableWidth()
       setMeasuredWidth(available)
+      const {
+        minimumWidths: currentMinimumWidths,
+        normalizedWidths: currentWidths,
+        onChange: currentOnChange,
+      } = constraintInputsRef.current
       const next = constrainWidths(
-        normalizedWidths,
-        minimumWidths,
+        currentWidths,
+        currentMinimumWidths,
         available,
       )
-      if (!widthsEqual(next, normalizedWidths)) onChange(next)
+      if (!widthsEqual(next, currentWidths)) currentOnChange(next)
     }
     syncConstraints()
+    mediaQueryList?.addEventListener('change', syncConstraints)
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', syncConstraints)
-      return () => window.removeEventListener('resize', syncConstraints)
+      return () => {
+        mediaQueryList?.removeEventListener('change', syncConstraints)
+        window.removeEventListener('resize', syncConstraints)
+      }
     }
     const observer = new ResizeObserver(syncConstraints)
     observer.observe(container)
-    return () => observer.disconnect()
-  }, [availableWidth, minimumWidths, normalizedWidths, onChange])
+    return () => {
+      mediaQueryList?.removeEventListener('change', syncConstraints)
+      observer.disconnect()
+    }
+  }, [availableWidth])
 
   const content = []
   panels.forEach((panel, pairIndex) => {
