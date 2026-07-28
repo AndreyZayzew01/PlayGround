@@ -91,6 +91,28 @@ describe('panel width calculations', () => {
     )).toEqual([33.3, 46.7, 20])
   })
 
+  it('preserves pixel minimums and pair totals during a resize', () => {
+    const startWidths = [33.3, 33.3, 33.4]
+    const minimumPixels = [240, 240, 240]
+    const availableWidth = 1176
+    const result = resizeAdjacentWidths(
+      startWidths,
+      0,
+      -50,
+      minimumPixels,
+      availableWidth,
+    )
+
+    expect(result.every((width, index) =>
+      width * availableWidth / 100 >= minimumPixels[index],
+    )).toBe(true)
+    expect(result[0] + result[1]).toBeCloseTo(
+      startWidths[0] + startWidths[1],
+      10,
+    )
+    expect(result.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 10)
+  })
+
   it('reports cumulative separator positions and stable equality', () => {
     expect(getSeparatorValue([33.3, 33.3, 33.4], 0)).toBe(33.3)
     expect(getSeparatorValue([33.3, 33.3, 33.4], 1)).toBe(66.6)

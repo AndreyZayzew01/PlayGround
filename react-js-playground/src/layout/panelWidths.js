@@ -84,9 +84,24 @@ export function resizeAdjacentWidths(
     pairTotal - minimums[pairIndex + 1],
   )
   const result = [...widths]
-  result[pairIndex] = round(nextLeft)
-  result[pairIndex + 1] = round(pairTotal - result[pairIndex])
-  return normalizeWidths(result, widths)
+  const roundedLeft = round(nextLeft)
+  const roundedRight = round(pairTotal - roundedLeft)
+  if (
+    roundedLeft >= minimums[pairIndex] &&
+    roundedRight >= minimums[pairIndex + 1]
+  ) {
+    result[pairIndex] = roundedLeft
+    result[pairIndex + 1] = roundedRight
+  } else {
+    result[pairIndex] = nextLeft
+    result[pairIndex + 1] = pairTotal - nextLeft
+  }
+  result.forEach((width, index) => {
+    if (index === pairIndex || index === pairIndex + 1) return
+    const rounded = round(width)
+    result[index] = rounded >= minimums[index] ? rounded : width
+  })
+  return result
 }
 
 export function getSeparatorValue(widths, pairIndex) {
