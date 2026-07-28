@@ -44,12 +44,14 @@ export function ResizablePanelGroup({
   }, [handleCount])
 
   function resizeFrom(startWidths, pairIndex, deltaPercent) {
+    const available = availableWidth()
+    if (available <= 0) return
     onChange(resizeAdjacentWidths(
       startWidths,
       pairIndex,
       deltaPercent,
       minimumWidths,
-      availableWidth(),
+      available,
     ))
   }
 
@@ -67,7 +69,10 @@ export function ResizablePanelGroup({
       if (!widthsEqual(next, normalizedWidths)) onChange(next)
     }
     syncConstraints()
-    if (typeof ResizeObserver === 'undefined') return undefined
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', syncConstraints)
+      return () => window.removeEventListener('resize', syncConstraints)
+    }
     const observer = new ResizeObserver(syncConstraints)
     observer.observe(container)
     return () => observer.disconnect()

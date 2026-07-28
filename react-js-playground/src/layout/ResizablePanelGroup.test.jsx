@@ -44,6 +44,7 @@ function renderGroup(onChange = vi.fn()) {
 
 describe('ResizablePanelGroup', () => {
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
   })
 
@@ -74,6 +75,26 @@ describe('ResizablePanelGroup', () => {
 
     fireEvent.doubleClick(secondHandle)
     expect(onChange).toHaveBeenLastCalledWith([33.3, 33.3, 33.4])
+  })
+
+  it('does not resize from the keyboard before the group has a width', () => {
+    const { group, onChange } = renderGroup()
+    const firstHandle = screen.getAllByRole('separator')[0]
+    group.getBoundingClientRect.mockReturnValue({
+      bottom: 400,
+      height: 300,
+      left: 0,
+      right: 0,
+      top: 100,
+      width: 0,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    })
+
+    fireEvent.keyDown(firstHandle, { key: 'ArrowRight' })
+
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('reapplies pixel minimums when the container changes size', () => {
@@ -116,5 +137,59 @@ describe('ResizablePanelGroup', () => {
     resizeCallback()
 
     expect(onChange).toHaveBeenLastCalledWith([25, 37.5, 37.5])
+  })
+
+  it('uses window resize to reapply pixel minimums without ResizeObserver', () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    const onChange = vi.fn()
+    const view = render(
+      <ResizablePanelGroup
+        className="test-group"
+        widths={[10, 45, 45]}
+        minimumWidths={[240, 240, 240]}
+        defaultWidths={[33.3, 33.3, 33.4]}
+        labels={['Resize first pair', 'Resize second pair']}
+        onChange={onChange}
+      >
+        <section>HTML</section>
+        <section>CSS</section>
+        <section>JavaScript</section>
+      </ResizablePanelGroup>,
+    )
+    const group = view.container.querySelector('.test-group')
+    let containerWidth = 1224
+    vi.spyOn(group, 'getBoundingClientRect').mockImplementation(() => ({
+      bottom: 400,
+      height: 300,
+      left: 0,
+      right: containerWidth,
+      top: 100,
+      width: containerWidth,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    }))
+
+    containerWidth = 984
+    fireEvent(window, new Event('resize'))
+
+    expect(onChange).toHaveBeenLastCalledWith([25, 37.5, 37.5])
+  })
+
+  it('removes the window resize fallback on unmount', () => {
+    vi.stubGlobal('ResizeObserver', undefined)
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+    const removeEventListener = vi.spyOn(window, 'removeEventListener')
+    const { unmount } = renderGroup()
+    const resizeCall = addEventListener.mock.calls.find(
+      ([type]) => type === 'resize',
+    )
+
+    expect(resizeCall).toBeDefined()
+    const listener = resizeCall[1]
+
+    unmount()
+
+    expect(removeEventListener).toHaveBeenCalledWith('resize', listener)
   })
 })
