@@ -82,8 +82,12 @@ export function normalizeWidths(value, defaults) {
 }
 
 export function normalizePreviewWidth(value) {
-  return Number.isFinite(value) && value > 0 && value < 100
-    ? round(value)
+  if (!Number.isFinite(value) || value <= 0 || value >= 100) {
+    return DEFAULT_PREVIEW_WIDTH
+  }
+  const normalized = round(value)
+  return normalized > 0 && normalized < 100
+    ? normalized
     : DEFAULT_PREVIEW_WIDTH
 }
 

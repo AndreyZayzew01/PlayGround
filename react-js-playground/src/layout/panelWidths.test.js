@@ -32,6 +32,7 @@ describe('panel width calculations', () => {
     [undefined, DEFAULT_PREVIEW_WIDTH],
     [Number.NaN, DEFAULT_PREVIEW_WIDTH],
     [-1, DEFAULT_PREVIEW_WIDTH],
+    [0.01, DEFAULT_PREVIEW_WIDTH],
     [100, DEFAULT_PREVIEW_WIDTH],
     [62.345, 62.3],
   ])('normalizes preview width %s to %s', (value, expected) => {
