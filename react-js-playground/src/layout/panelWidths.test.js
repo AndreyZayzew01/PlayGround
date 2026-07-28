@@ -63,9 +63,24 @@ describe('panel width calculations', () => {
     )).toBe(true)
   })
 
+  it('uses minimum units when they exactly fill the available width', () => {
+    expect(constrainWidths(
+      [33.3, 33.3, 33.4],
+      [200, 300, 500],
+      1000,
+    )).toEqual([20, 30, 50])
+  })
+
   it('falls back when a finite width total overflows', () => {
     expect(normalizeWidths(
       [Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE],
+      DEFAULT_EDITOR_WIDTHS,
+    )).toEqual(DEFAULT_EDITOR_WIDTHS)
+  })
+
+  it('falls back when positive widths round to zero', () => {
+    expect(normalizeWidths(
+      [Number.MIN_VALUE, 1, 1],
       DEFAULT_EDITOR_WIDTHS,
     )).toEqual(DEFAULT_EDITOR_WIDTHS)
   })
@@ -111,6 +126,69 @@ describe('panel width calculations', () => {
       10,
     )
     expect(result.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 10)
+  })
+
+  it('preserves constrained totals while resizing a selected pair', () => {
+    const minimumPixels = [240, 240, 240]
+    const availableWidth = 1176
+    const constrained = constrainWidths(
+      [1, 40, 59],
+      minimumPixels,
+      availableWidth,
+    )
+    const result = resizeAdjacentWidths(
+      [1, 40, 59],
+      1,
+      10,
+      minimumPixels,
+      availableWidth,
+    )
+
+    expect(result.reduce((sum, width) => sum + width, 0)).toBe(100)
+    expect(result[1] + result[2]).toBeCloseTo(
+      constrained[1] + constrained[2],
+      10,
+    )
+    expect(result[0]).toBe(constrained[0])
+    expect(result.every((width, index) =>
+      width * availableWidth / 100 >= minimumPixels[index],
+    )).toBe(true)
+  })
+
+  it('uses integer tenths for constrained resize allocation', () => {
+    expect(resizeAdjacentWidths(
+      [1, 40, 59],
+      1,
+      10,
+      [240, 240, 240],
+      1176,
+    )).toEqual([20.5, 43.4, 36.1])
+  })
+
+  it('preserves a constrained selected-pair total while rounding', () => {
+    const minimumPixels = [50, 150, 50]
+    const availableWidth = 1000
+    const constrained = constrainWidths(
+      [1, 1, 5],
+      minimumPixels,
+      availableWidth,
+    )
+    const result = resizeAdjacentWidths(
+      [1, 1, 5],
+      0,
+      -20,
+      minimumPixels,
+      availableWidth,
+    )
+
+    expect(result[0] + result[1]).toBeCloseTo(
+      constrained[0] + constrained[1],
+      10,
+    )
+    expect(result.reduce((sum, width) => sum + width, 0)).toBe(100)
+    expect(result.every((width, index) =>
+      width * availableWidth / 100 >= minimumPixels[index],
+    )).toBe(true)
   })
 
   it('reports cumulative separator positions and stable equality', () => {
