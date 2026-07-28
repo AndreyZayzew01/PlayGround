@@ -74,8 +74,25 @@ describe('VerticalResizeHandle', () => {
     expect(handle.releasePointerCapture).toHaveBeenCalledWith(7)
   })
 
+  it('ignores right-button pointerdown', () => {
+    const onResizeStart = vi.fn()
+    const props = createProps({ onResizeStart })
+    render(<VerticalResizeHandle {...props} />)
+    const handle = screen.getByRole('separator')
+
+    dispatchPointerEvent(handle, 'pointerdown', {
+      button: 2,
+      pointerId: 9,
+      clientX: 400,
+    })
+
+    expect(handle).not.toHaveClass('vertical-resize-handle--dragging')
+    expect(onResizeStart).not.toHaveBeenCalled()
+  })
+
   it('keeps visual dragging state until every pointer completion event', () => {
-    const props = createProps()
+    const onResizeEnd = vi.fn()
+    const props = createProps({ onResizeEnd })
     render(<VerticalResizeHandle {...props} />)
     const handle = screen.getByRole('separator')
     handle.setPointerCapture = vi.fn()
@@ -87,6 +104,7 @@ describe('VerticalResizeHandle', () => {
 
     completionEvents.forEach((completionEvent, index) => {
       const pointerId = index + 10
+      onResizeEnd.mockClear()
       dispatchPointerEvent(handle, 'pointerdown', {
         pointerId,
         clientX: 400,
@@ -101,6 +119,15 @@ describe('VerticalResizeHandle', () => {
         clientX: 400,
       })
       expect(handle).not.toHaveClass('vertical-resize-handle--dragging')
+      expect(onResizeEnd).toHaveBeenCalledOnce()
+
+      if (completionEvent !== 'lostpointercapture') {
+        dispatchPointerEvent(handle, 'lostpointercapture', {
+          pointerId,
+          clientX: 400,
+        })
+        expect(onResizeEnd).toHaveBeenCalledOnce()
+      }
     })
   })
 
