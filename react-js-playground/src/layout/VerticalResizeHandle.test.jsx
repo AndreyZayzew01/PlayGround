@@ -74,6 +74,36 @@ describe('VerticalResizeHandle', () => {
     expect(handle.releasePointerCapture).toHaveBeenCalledWith(7)
   })
 
+  it('keeps visual dragging state until every pointer completion event', () => {
+    const props = createProps()
+    render(<VerticalResizeHandle {...props} />)
+    const handle = screen.getByRole('separator')
+    handle.setPointerCapture = vi.fn()
+    const completionEvents = [
+      'pointerup',
+      'pointercancel',
+      'lostpointercapture',
+    ]
+
+    completionEvents.forEach((completionEvent, index) => {
+      const pointerId = index + 10
+      dispatchPointerEvent(handle, 'pointerdown', {
+        pointerId,
+        clientX: 400,
+      })
+      expect(handle).toHaveClass('vertical-resize-handle--dragging')
+
+      fireEvent.pointerLeave(handle)
+      expect(handle).toHaveClass('vertical-resize-handle--dragging')
+
+      dispatchPointerEvent(handle, completionEvent, {
+        pointerId,
+        clientX: 400,
+      })
+      expect(handle).not.toHaveClass('vertical-resize-handle--dragging')
+    })
+  })
+
   it('resets on double click and clears a lost capture', () => {
     const onResize = vi.fn()
     const onReset = vi.fn()

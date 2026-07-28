@@ -232,6 +232,12 @@
   box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
 }
 
+.vertical-resize-handle--dragging span {
+  height: 72px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
+}
+
 .editor-grid__tabs {
   display: none;
 }

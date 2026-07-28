@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 
 export function VerticalResizeHandle({
@@ -13,10 +13,12 @@ export function VerticalResizeHandle({
   onReset,
 }) {
   const dragRef = useRef(null)
+  const [isDragging, setIsDragging] = useState(false)
 
   function finishPointer(event) {
     if (dragRef.current?.pointerId !== event.pointerId) return
     dragRef.current = null
+    setIsDragging(false)
     onResizeEnd()
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       try {
@@ -29,7 +31,9 @@ export function VerticalResizeHandle({
 
   return (
     <div
-      className="vertical-resize-handle"
+      className={`vertical-resize-handle${
+        isDragging ? ' vertical-resize-handle--dragging' : ''
+      }`}
       role="separator"
       aria-label={label}
       aria-orientation="vertical"
@@ -47,6 +51,7 @@ export function VerticalResizeHandle({
       onPointerDown={(event) => {
         if (event.button !== 0) return
         dragRef.current = { pointerId: event.pointerId, startX: event.clientX }
+        setIsDragging(true)
         onResizeStart()
         event.currentTarget.setPointerCapture?.(event.pointerId)
         event.preventDefault()
@@ -62,6 +67,7 @@ export function VerticalResizeHandle({
       onLostPointerCapture={(event) => {
         if (dragRef.current?.pointerId === event.pointerId) {
           dragRef.current = null
+          setIsDragging(false)
           onResizeEnd()
         }
       }}
