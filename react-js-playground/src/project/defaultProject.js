@@ -1,3 +1,8 @@
+import {
+  DEFAULT_EDITOR_WIDTHS,
+  DEFAULT_PREVIEW_WIDTH,
+} from '../layout/panelWidths.js'
+
 export function createDefaultProject(language) {
   const isRussian = language === 'ru'
   return {
@@ -13,5 +18,7 @@ export function createDefaultProject(language) {
     autoRun: true,
     activeEditor: 'html',
     splitRatio: 55,
+    editorWidths: [...DEFAULT_EDITOR_WIDTHS],
+    previewWidth: DEFAULT_PREVIEW_WIDTH,
   }
 }

@@ -1,5 +1,10 @@
 import { createDefaultProject } from './defaultProject.js'
 import { detectLanguage } from '../i18n/i18n.js'
+import {
+  DEFAULT_EDITOR_WIDTHS,
+  normalizePreviewWidth,
+  normalizeWidths,
+} from '../layout/panelWidths.js'
 
 export const STORAGE_KEY = 'html-css-js-playground:v1'
 export const MIN_SPLIT_RATIO = 30
@@ -31,6 +36,11 @@ export function loadProject(storage, browserLanguage) {
         project: {
           ...saved,
           splitRatio: normalizeSplitRatio(saved.splitRatio),
+          editorWidths: normalizeWidths(
+            saved.editorWidths,
+            DEFAULT_EDITOR_WIDTHS,
+          ),
+          previewWidth: normalizePreviewWidth(saved.previewWidth),
         },
         recovered: false,
       }

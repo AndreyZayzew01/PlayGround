@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultProject } from './defaultProject.js'
 import { loadProject, saveProject, STORAGE_KEY } from './projectStorage.js'
+import {
+  DEFAULT_EDITOR_WIDTHS,
+  DEFAULT_PREVIEW_WIDTH,
+} from '../layout/panelWidths.js'
 
 describe('projectStorage', () => {
   it('returns a localized default for missing data', () => {
@@ -18,6 +22,38 @@ describe('projectStorage', () => {
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toEqual(project)
     expect(loadProject(window.localStorage, 'en-US'))
       .toEqual({ project, recovered: false })
+  })
+
+  it('migrates a version 1 project without width settings', () => {
+    const legacy = createDefaultProject('en')
+    delete legacy.editorWidths
+    delete legacy.previewWidth
+    legacy.html = '<main>Keep me</main>'
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy))
+
+    const result = loadProject(window.localStorage, 'en-US')
+
+    expect(result.recovered).toBe(false)
+    expect(result.project.html).toBe('<main>Keep me</main>')
+    expect(result.project.editorWidths).toEqual(DEFAULT_EDITOR_WIDTHS)
+    expect(result.project.previewWidth).toBe(DEFAULT_PREVIEW_WIDTH)
+  })
+
+  it('repairs only damaged width settings', () => {
+    const project = {
+      ...createDefaultProject('en'),
+      html: '<main>Keep me</main>',
+      editorWidths: [Number.NaN, 40, 60],
+      previewWidth: 140,
+    }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
+
+    const result = loadProject(window.localStorage, 'en-US')
+
+    expect(result.recovered).toBe(false)
+    expect(result.project.html).toBe('<main>Keep me</main>')
+    expect(result.project.editorWidths).toEqual(DEFAULT_EDITOR_WIDTHS)
+    expect(result.project.previewWidth).toBe(DEFAULT_PREVIEW_WIDTH)
   })
 
   it.each([
