@@ -49,6 +49,27 @@ describe('panel width calculations', () => {
     expect(result.reduce((sum, value) => sum + value, 0)).toBe(100)
   })
 
+  it('keeps constrained widths at or above non-integer pixel minimums', () => {
+    const availableWidth = 1176
+    const minimumPixels = [240, 240, 240]
+    const result = constrainWidths(
+      [1, 40, 59],
+      minimumPixels,
+      availableWidth,
+    )
+
+    expect(result.every((width, index) =>
+      width * availableWidth / 100 >= minimumPixels[index],
+    )).toBe(true)
+  })
+
+  it('falls back when a finite width total overflows', () => {
+    expect(normalizeWidths(
+      [Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE],
+      DEFAULT_EDITOR_WIDTHS,
+    )).toEqual(DEFAULT_EDITOR_WIDTHS)
+  })
+
   it('changes only the selected adjacent pair', () => {
     const result = resizeAdjacentWidths(
       [33.3, 33.3, 33.4],

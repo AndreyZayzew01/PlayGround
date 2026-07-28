@@ -26,6 +26,7 @@ export function normalizeWidths(value, defaults) {
     return [...defaults]
   }
   const total = value.reduce((sum, width) => sum + width, 0)
+  if (!Number.isFinite(total) || total <= 0) return [...defaults]
   const normalized = value.map((width) => round((width / total) * 100))
   normalized[normalized.length - 1] = round(
     100 - normalized.slice(0, -1).reduce((sum, width) => sum + width, 0),
@@ -62,7 +63,9 @@ export function constrainWidths(widths, minimumPixels, availableWidth) {
     minimum + (extrasTotal > 0
       ? (extras[index] / extrasTotal) * remaining
       : remaining / minimums.length))
-  return normalizeWidths(constrained, normalized)
+  constrained[constrained.length - 1] = 100 -
+    constrained.slice(0, -1).reduce((sum, width) => sum + width, 0)
+  return constrained
 }
 
 export function resizeAdjacentWidths(
