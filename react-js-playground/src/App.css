@@ -358,9 +358,6 @@
 }
 
 .app-output {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 0.8fr);
-  gap: 10px;
   min-height: 0;
 }
 
