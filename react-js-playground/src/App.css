@@ -182,8 +182,11 @@
 
 .editor-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.editor-grid__panels {
   min-height: 0;
 }
 
@@ -673,8 +676,16 @@
   }
 
   .editor-grid {
-    grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .editor-grid__panels {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .vertical-resize-handle {
+    display: none;
   }
 
   .editor-grid__tabs {

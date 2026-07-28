@@ -13,12 +13,18 @@ const props = {
   onDiagnosticsChange: vi.fn(),
   onFormat: vi.fn(),
   onRun: vi.fn(),
+  editorWidths: [33.3, 33.3, 33.4],
+  onEditorWidthsChange: vi.fn(),
   labels: {
     html: 'HTML',
     css: 'CSS',
     javascript: 'JavaScript',
     format: 'Format source',
     group: 'Editors',
+    resizeEditors: [
+      'Resize HTML and CSS',
+      'Resize CSS and JavaScript',
+    ],
     errors: {
       html: 'HTML errors',
       css: 'CSS errors',
@@ -34,6 +40,55 @@ describe('EditorGrid', () => {
     expect(screen.getByRole('tabpanel', { name: 'HTML' })).toBeInTheDocument()
     expect(screen.getByRole('tabpanel', { name: 'CSS' })).toBeInTheDocument()
     expect(screen.getByRole('tabpanel', { name: 'JavaScript' })).toBeInTheDocument()
+  })
+
+  it('renders two localized vertical resize handles', () => {
+    const view = render(<EditorGrid {...props} />)
+    const handles = screen.getAllByRole('separator')
+    const panels = view.container.querySelector('.editor-grid__panels')
+
+    expect(handles).toHaveLength(2)
+    expect(handles[0]).toHaveAccessibleName('Resize HTML and CSS')
+    expect(handles[1]).toHaveAccessibleName('Resize CSS and JavaScript')
+    expect(panels).toHaveStyle({
+      '--panel-columns':
+        'minmax(240px, 33.3fr) 12px minmax(240px, 33.3fr) 12px minmax(240px, 33.4fr)',
+    })
+  })
+
+  it('changes only neighboring editors and resets the whole row', () => {
+    const onEditorWidthsChange = vi.fn()
+    const view = render(
+      <EditorGrid
+        {...props}
+        onEditorWidthsChange={onEditorWidthsChange}
+      />,
+    )
+    const panels = view.container.querySelector('.editor-grid__panels')
+    vi.spyOn(panels, 'getBoundingClientRect').mockReturnValue({
+      bottom: 400,
+      height: 300,
+      left: 0,
+      right: 1224,
+      top: 100,
+      width: 1224,
+      x: 0,
+      y: 100,
+      toJSON: () => ({}),
+    })
+    const handles = screen.getAllByRole('separator')
+
+    fireEvent.keyDown(handles[0], { key: 'ArrowRight' })
+    expect(onEditorWidthsChange)
+      .toHaveBeenLastCalledWith([34.3, 32.3, 33.4])
+
+    fireEvent.keyDown(handles[1], { key: 'ArrowLeft', shiftKey: true })
+    expect(onEditorWidthsChange)
+      .toHaveBeenLastCalledWith([33.3, 28.3, 38.4])
+
+    fireEvent.doubleClick(handles[0])
+    expect(onEditorWidthsChange)
+      .toHaveBeenLastCalledWith([33.3, 33.3, 33.4])
   })
 
   it('activates the selected editor tab', async () => {

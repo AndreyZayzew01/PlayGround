@@ -200,7 +200,7 @@ describe('App orchestration', () => {
   it('exposes a horizontal separator and adjusts the split with the keyboard', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
     expect(separator).toHaveAttribute('aria-orientation', 'horizontal')
     expect(separator).toHaveAttribute('aria-valuemin', '30')
@@ -221,7 +221,7 @@ describe('App orchestration', () => {
     (splitRatio) => {
       seedProject({ splitRatio })
       render(<App />)
-      const separator = screen.getByRole('separator')
+      const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
       expect(separator).toHaveAttribute('aria-valuenow', String(splitRatio))
       expect(separator.parentElement).toHaveStyle({
@@ -233,7 +233,7 @@ describe('App orchestration', () => {
   it('normalizes a corrupted persisted split ratio before CSS and ARIA', () => {
     seedProject({ splitRatio: 500 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
     expect(separator).toHaveAttribute('aria-valuenow', '75')
     expect(separator.parentElement).toHaveStyle({ '--editor-ratio': '75%' })
@@ -243,7 +243,7 @@ describe('App orchestration', () => {
     seedProject({ splitRatio: 55 })
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     const workspace = separator.parentElement
     workspace.style.paddingTop = '20px'
     workspace.style.paddingBottom = '20px'
@@ -305,7 +305,7 @@ describe('App orchestration', () => {
   it('clears stale drag state when pointer capture is lost', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     const workspace = separator.parentElement
     workspace.style.paddingTop = '20px'
     workspace.style.paddingBottom = '20px'
@@ -360,7 +360,7 @@ describe('App orchestration', () => {
   it('keeps pointer release safe when capture ownership changes', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     separator.setPointerCapture = vi.fn()
     separator.hasPointerCapture = vi.fn(() => true)
     separator.releasePointerCapture = vi.fn(() => {

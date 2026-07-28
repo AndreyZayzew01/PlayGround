@@ -430,12 +430,20 @@ function App() {
           onDiagnosticsChange={handleDiagnosticsChange}
           onFormat={handleFormat}
           onRun={runProject}
+          editorWidths={project.editorWidths}
+          onEditorWidthsChange={(editorWidths) => {
+            updateProject((current) => ({ ...current, editorWidths }))
+          }}
           labels={{
             html: t(project.language, 'editor.html'),
             css: t(project.language, 'editor.css'),
             javascript: t(project.language, 'editor.javascript'),
             format: t(project.language, 'editor.format'),
             group: t(project.language, 'editor.group'),
+            resizeEditors: [
+              t(project.language, 'layout.resizeHtmlCss'),
+              t(project.language, 'layout.resizeCssJavaScript'),
+            ],
             errors: {
               html: t(project.language, 'editor.errors', {
                 language: t(project.language, 'editor.html'),

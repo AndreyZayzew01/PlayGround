@@ -26,4 +26,13 @@ describe('i18n', () => {
     expect(t('en', 'editor.errors', { language: 'CSS' })).toBe('CSS errors')
     expect(t('en', 'output.group')).toBe('Output')
   })
+
+  it('localizes editor resize handles', () => {
+    expect(t('ru', 'layout.resizeHtmlCss')).toBe('Изменить ширину HTML и CSS')
+    expect(t('ru', 'layout.resizeCssJavaScript'))
+      .toBe('Изменить ширину CSS и JavaScript')
+    expect(t('en', 'layout.resizeHtmlCss')).toBe('Resize HTML and CSS')
+    expect(t('en', 'layout.resizeCssJavaScript'))
+      .toBe('Resize CSS and JavaScript')
+  })
 })
