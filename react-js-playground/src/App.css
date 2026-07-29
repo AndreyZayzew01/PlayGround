@@ -721,6 +721,7 @@
 
   .editor-grid {
     grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 10px;
   }
 
   .editor-grid__panels {
@@ -756,6 +757,7 @@
   .app-output {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(300px, 1.2fr) minmax(220px, 0.8fr);
+    row-gap: 10px;
   }
 
   .preview-pane__controls {

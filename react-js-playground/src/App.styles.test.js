@@ -47,7 +47,13 @@ describe('responsive visual system', () => {
       /\.editor-grid__panels\s*\{[^}]*grid-template-columns:\s*1fr/,
     )
     expect(mobileCss).toMatch(
+      /\.editor-grid\s*\{[^}]*row-gap:\s*10px/,
+    )
+    expect(mobileCss).toMatch(
       /\.app-output\s*\{[^}]*grid-template-columns:\s*1fr/,
+    )
+    expect(mobileCss).toMatch(
+      /\.app-output\s*\{[^}]*row-gap:\s*10px/,
     )
   })
 
