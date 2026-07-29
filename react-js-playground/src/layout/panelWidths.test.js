@@ -17,6 +17,11 @@ describe('panel width calculations', () => {
       .toEqual([20, 30, 50])
   })
 
+  it('preserves decimal widths when the last normalized panel is recalculated', () => {
+    expect(normalizeWidths([33.3, 33.4, 33.3], DEFAULT_EDITOR_WIDTHS))
+      .toEqual([33.3, 33.4, 33.3])
+  })
+
   it.each([
     [null],
     [[50, 50]],

@@ -446,8 +446,8 @@ function App() {
             format: t(project.language, 'editor.format'),
             group: t(project.language, 'editor.group'),
             resizeEditors: [
-              t(project.language, 'layout.resizeHtmlCss'),
-              t(project.language, 'layout.resizeCssJavaScript'),
+              t(project.language, 'layout.resizeHtmlJavaScript'),
+              t(project.language, 'layout.resizeJavaScriptCss'),
             ],
             errors: {
               html: t(project.language, 'editor.errors', {

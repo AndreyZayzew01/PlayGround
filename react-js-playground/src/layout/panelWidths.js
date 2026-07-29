@@ -51,9 +51,9 @@ function normalizeToUnits(widths) {
 function percentagesFromUnits(units) {
   const widths = units.map((unit) => unit / 10)
   if (sumWidths(widths) !== 100) {
-    widths[widths.length - 1] = 100 - widths
+    widths[widths.length - 1] = round(100 - widths
       .slice(0, -1)
-      .reduce((sum, width) => sum + width, 0)
+      .reduce((sum, width) => sum + width, 0))
   }
   return widths
 }

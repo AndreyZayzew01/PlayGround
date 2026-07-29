@@ -6,7 +6,15 @@ import {
 import { ResizablePanelGroup } from '../layout/ResizablePanelGroup.jsx'
 import { CodeEditor } from './CodeEditor.jsx'
 
-const editorLanguages = ['html', 'css', 'javascript']
+const editorLanguages = ['html', 'javascript', 'css']
+
+function widthsForDisplay([html, css, javascript]) {
+  return [html, javascript, css]
+}
+
+function widthsForStorage([html, javascript, css]) {
+  return [html, css, javascript]
+}
 
 export function EditorGrid({
   project,
@@ -66,11 +74,13 @@ export function EditorGrid({
 
       <ResizablePanelGroup
         className="editor-grid__panels"
-        widths={editorWidths}
+        widths={widthsForDisplay(editorWidths)}
         minimumWidths={EDITOR_MIN_WIDTHS}
-        defaultWidths={DEFAULT_EDITOR_WIDTHS}
+        defaultWidths={widthsForDisplay(DEFAULT_EDITOR_WIDTHS)}
         labels={labels.resizeEditors}
-        onChange={onEditorWidthsChange}
+        onChange={(displayWidths) => {
+          onEditorWidthsChange(widthsForStorage(displayWidths))
+        }}
       >
         {editorLanguages.map((language) => {
           const editorDiagnostics = diagnostics.filter(

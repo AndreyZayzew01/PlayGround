@@ -22,8 +22,8 @@ const props = {
     format: 'Format source',
     group: 'Editors',
     resizeEditors: [
-      'Resize HTML and CSS',
-      'Resize CSS and JavaScript',
+      'Resize HTML and JavaScript',
+      'Resize JavaScript and CSS',
     ],
     errors: {
       html: 'HTML errors',
@@ -42,17 +42,25 @@ describe('EditorGrid', () => {
     expect(screen.getByRole('tabpanel', { name: 'JavaScript' })).toBeInTheDocument()
   })
 
+  it('renders editors in HTML, JavaScript, CSS order', () => {
+    render(<EditorGrid {...props} />)
+
+    expect(screen.getAllByRole('tabpanel').map((panel) =>
+      panel.getAttribute('data-language')))
+      .toEqual(['html', 'javascript', 'css'])
+  })
+
   it('renders two localized vertical resize handles', () => {
     const view = render(<EditorGrid {...props} />)
     const handles = screen.getAllByRole('separator')
     const panels = view.container.querySelector('.editor-grid__panels')
 
     expect(handles).toHaveLength(2)
-    expect(handles[0]).toHaveAccessibleName('Resize HTML and CSS')
-    expect(handles[1]).toHaveAccessibleName('Resize CSS and JavaScript')
+    expect(handles[0]).toHaveAccessibleName('Resize HTML and JavaScript')
+    expect(handles[1]).toHaveAccessibleName('Resize JavaScript and CSS')
     expect(panels).toHaveStyle({
       '--panel-columns':
-        'minmax(240px, 33.3fr) 12px minmax(240px, 33.3fr) 12px minmax(240px, 33.4fr)',
+        'minmax(240px, 33.3fr) 12px minmax(240px, 33.4fr) 12px minmax(240px, 33.3fr)',
     })
   })
 
@@ -61,6 +69,7 @@ describe('EditorGrid', () => {
     const view = render(
       <EditorGrid
         {...props}
+        editorWidths={[20, 30, 50]}
         onEditorWidthsChange={onEditorWidthsChange}
       />,
     )
@@ -80,11 +89,11 @@ describe('EditorGrid', () => {
 
     fireEvent.keyDown(handles[0], { key: 'ArrowRight' })
     expect(onEditorWidthsChange)
-      .toHaveBeenLastCalledWith([34.3, 32.3, 33.4])
+      .toHaveBeenLastCalledWith([21, 30, 49])
 
     fireEvent.keyDown(handles[1], { key: 'ArrowLeft', shiftKey: true })
     expect(onEditorWidthsChange)
-      .toHaveBeenLastCalledWith([33.3, 28.3, 38.4])
+      .toHaveBeenLastCalledWith([20, 35, 45])
 
     fireEvent.doubleClick(handles[0])
     expect(onEditorWidthsChange)
@@ -118,8 +127,8 @@ describe('EditorGrid', () => {
     const onActiveEditorChange = vi.fn()
     render(<EditorGrid {...props} onActiveEditorChange={onActiveEditorChange} />)
     const html = screen.getByRole('tab', { name: 'HTML' })
-    const css = screen.getByRole('tab', { name: 'CSS' })
     const javascript = screen.getByRole('tab', { name: 'JavaScript' })
+    const css = screen.getByRole('tab', { name: 'CSS' })
 
     expect(html).toHaveAttribute('tabindex', '0')
     expect(css).toHaveAttribute('tabindex', '-1')
@@ -127,20 +136,20 @@ describe('EditorGrid', () => {
 
     html.focus()
     fireEvent.keyDown(html, { key: 'ArrowRight' })
-    expect(onActiveEditorChange).toHaveBeenLastCalledWith('css')
-    expect(css).toHaveFocus()
-
-    fireEvent.keyDown(css, { key: 'End' })
     expect(onActiveEditorChange).toHaveBeenLastCalledWith('javascript')
     expect(javascript).toHaveFocus()
 
-    fireEvent.keyDown(javascript, { key: 'Home' })
+    fireEvent.keyDown(javascript, { key: 'End' })
+    expect(onActiveEditorChange).toHaveBeenLastCalledWith('css')
+    expect(css).toHaveFocus()
+
+    fireEvent.keyDown(css, { key: 'Home' })
     expect(onActiveEditorChange).toHaveBeenLastCalledWith('html')
     expect(html).toHaveFocus()
 
     fireEvent.keyDown(html, { key: 'ArrowLeft' })
-    expect(onActiveEditorChange).toHaveBeenLastCalledWith('javascript')
-    expect(javascript).toHaveFocus()
+    expect(onActiveEditorChange).toHaveBeenLastCalledWith('css')
+    expect(css).toHaveFocus()
   })
 
   it('counts only errors for each editor', () => {

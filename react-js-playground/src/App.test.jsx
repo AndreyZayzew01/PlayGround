@@ -265,10 +265,10 @@ describe('App orchestration', () => {
     render(<App />)
 
     expect(screen.getByRole('separator', {
-      name: 'Resize HTML and CSS',
+      name: 'Resize HTML and JavaScript',
     })).toHaveAttribute('aria-orientation', 'vertical')
     expect(screen.getByRole('separator', {
-      name: 'Resize CSS and JavaScript',
+      name: 'Resize JavaScript and CSS',
     })).toHaveAttribute('aria-orientation', 'vertical')
     expect(screen.getByRole('separator', {
       name: 'Resize preview and output',
