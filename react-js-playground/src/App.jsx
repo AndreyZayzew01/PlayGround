@@ -5,6 +5,11 @@ import { dedupeDiagnostics } from './diagnostics/diagnostics.js'
 import { formatSource } from './editor/CodeEditor.jsx'
 import { EditorGrid } from './editor/EditorGrid.jsx'
 import { t } from './i18n/i18n.js'
+import { ResizablePanelGroup } from './layout/ResizablePanelGroup.jsx'
+import {
+  DEFAULT_PREVIEW_WIDTH,
+  OUTPUT_MIN_WIDTHS,
+} from './layout/panelWidths.js'
 import { OutputPanel } from './output/OutputPanel.jsx'
 import { PreviewPane } from './preview/PreviewPane.jsx'
 import {
@@ -430,12 +435,20 @@ function App() {
           onDiagnosticsChange={handleDiagnosticsChange}
           onFormat={handleFormat}
           onRun={runProject}
+          editorWidths={project.editorWidths}
+          onEditorWidthsChange={(editorWidths) => {
+            updateProject((current) => ({ ...current, editorWidths }))
+          }}
           labels={{
             html: t(project.language, 'editor.html'),
             css: t(project.language, 'editor.css'),
             javascript: t(project.language, 'editor.javascript'),
             format: t(project.language, 'editor.format'),
             group: t(project.language, 'editor.group'),
+            resizeEditors: [
+              t(project.language, 'layout.resizeHtmlJavaScript'),
+              t(project.language, 'layout.resizeJavaScriptCss'),
+            ],
             errors: {
               html: t(project.language, 'editor.errors', {
                 language: t(project.language, 'editor.html'),
@@ -471,7 +484,19 @@ function App() {
         >
           <span aria-hidden="true" />
         </div>
-        <div className="app-output">
+        <ResizablePanelGroup
+          className="app-output"
+          widths={[project.previewWidth, 100 - project.previewWidth]}
+          minimumWidths={OUTPUT_MIN_WIDTHS}
+          defaultWidths={[
+            DEFAULT_PREVIEW_WIDTH,
+            100 - DEFAULT_PREVIEW_WIDTH,
+          ]}
+          labels={[t(project.language, 'layout.resizePreviewOutput')]}
+          onChange={([previewWidth]) => {
+            updateProject((current) => ({ ...current, previewWidth }))
+          }}
+        >
           <PreviewPane
             run={run}
             onEvent={handlePreviewEvent}
@@ -490,7 +515,7 @@ function App() {
             result={result}
             onOpenDiagnostic={handleOpenDiagnostic}
           />
-        </div>
+        </ResizablePanelGroup>
       </main>
     </div>
   )

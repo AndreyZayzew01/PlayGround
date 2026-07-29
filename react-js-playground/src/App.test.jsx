@@ -8,6 +8,8 @@ import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
 
+const MOBILE_MEDIA_QUERY = '(max-width: 899px)'
+
 if (!Range.prototype.getClientRects) {
   Object.defineProperty(Range.prototype, 'getClientRects', { value: () => [] })
 }
@@ -16,6 +18,17 @@ function seedProject(overrides = {}) {
   const project = { ...createDefaultProject('en'), autoRun: false, ...overrides }
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project))
   return project
+}
+
+function stubMobileViewport() {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({
+    matches: true,
+    media: MOBILE_MEDIA_QUERY,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })))
 }
 
 function editorView(language) {
@@ -46,6 +59,7 @@ function dispatchPointerEvent(element, type, init) {
   const event = new MouseEvent(type, {
     bubbles: true,
     button: init.button ?? 0,
+    clientX: init.clientX,
     clientY: init.clientY,
   })
   Object.defineProperty(event, 'pointerId', { value: init.pointerId })
@@ -89,6 +103,7 @@ describe('App orchestration', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('prepares a manual run and displays real preview console, diagnostics, and result events', async () => {
@@ -197,10 +212,39 @@ describe('App orchestration', () => {
     expect(screen.getByText(t('en', 'toolbar.saved'))).toBeInTheDocument()
   })
 
+  it('keeps persisted desktop widths unchanged during mobile resize events', () => {
+    const persistedWidths = {
+      editorWidths: [10, 45, 45],
+      previewWidth: 10,
+    }
+    seedProject(persistedWidths)
+    stubMobileViewport()
+    vi.stubGlobal('ResizeObserver', undefined)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 400,
+      left: 0,
+      right: 984,
+      top: 500,
+      width: 984,
+      x: 0,
+      y: 500,
+      toJSON: () => ({}),
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+
+    render(<App />)
+    fireEvent(window, new Event('resize'))
+    act(() => vi.advanceTimersByTime(300))
+
+    const saved = JSON.parse(setItem.mock.calls.at(-1)[1])
+    expect(saved).toMatchObject(persistedWidths)
+  })
+
   it('exposes a horizontal separator and adjusts the split with the keyboard', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
     expect(separator).toHaveAttribute('aria-orientation', 'horizontal')
     expect(separator).toHaveAttribute('aria-valuemin', '30')
@@ -216,12 +260,121 @@ describe('App orchestration', () => {
     expect(separator).toHaveAttribute('aria-valuenow', '55')
   })
 
+  it('renders three localized vertical separators', () => {
+    seedProject()
+    render(<App />)
+
+    expect(screen.getByRole('separator', {
+      name: 'Resize HTML and JavaScript',
+    })).toHaveAttribute('aria-orientation', 'vertical')
+    expect(screen.getByRole('separator', {
+      name: 'Resize JavaScript and CSS',
+    })).toHaveAttribute('aria-orientation', 'vertical')
+    expect(screen.getByRole('separator', {
+      name: 'Resize preview and output',
+    })).toHaveAttribute('aria-orientation', 'vertical')
+  })
+
+  it('resizes and resets the preview with keyboard controls', () => {
+    seedProject({ previewWidth: 67.3 })
+    const view = render(<App />)
+    const output = view.container.querySelector('.app-output')
+    vi.spyOn(output, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 400,
+      left: 0,
+      right: 1212,
+      top: 500,
+      width: 1212,
+      x: 0,
+      y: 500,
+      toJSON: () => ({}),
+    })
+    const separator = screen.getByRole('separator', {
+      name: 'Resize preview and output',
+    })
+
+    fireEvent.keyDown(separator, { key: 'ArrowRight' })
+    expect(separator).toHaveAttribute('aria-valuenow', '68.3')
+
+    fireEvent.keyDown(separator, { key: 'ArrowLeft', shiftKey: true })
+    expect(separator).toHaveAttribute('aria-valuenow', '63.3')
+
+    fireEvent.doubleClick(separator)
+    expect(separator).toHaveAttribute('aria-valuenow', '67.3')
+  })
+
+  it('drags and persists the preview width without changing height', () => {
+    seedProject({ splitRatio: 55, previewWidth: 67.3 })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const view = render(<App />)
+    const output = view.container.querySelector('.app-output')
+    const separator = screen.getByRole('separator', {
+      name: 'Resize preview and output',
+    })
+    vi.spyOn(output, 'getBoundingClientRect').mockReturnValue({
+      bottom: 900,
+      height: 400,
+      left: 0,
+      right: 1212,
+      top: 500,
+      width: 1212,
+      x: 0,
+      y: 500,
+      toJSON: () => ({}),
+    })
+    separator.setPointerCapture = vi.fn()
+    separator.hasPointerCapture = vi.fn(() => false)
+
+    dispatchPointerEvent(separator, 'pointerdown', {
+      pointerId: 12,
+      clientX: 800,
+    })
+    dispatchPointerEvent(separator, 'pointermove', {
+      pointerId: 12,
+      clientX: 860,
+    })
+    dispatchPointerEvent(separator, 'pointerup', {
+      pointerId: 12,
+      clientX: 860,
+    })
+
+    expect(separator).toHaveAttribute('aria-valuenow', '72.3')
+    expect(screen.getByRole('separator', {
+      name: 'Resize editors',
+    })).toHaveAttribute('aria-valuenow', '55')
+
+    act(() => vi.advanceTimersByTime(300))
+    const saved = JSON.parse(setItem.mock.calls.at(-1)[1])
+    expect(saved).toMatchObject({
+      splitRatio: 55,
+      previewWidth: 72.3,
+      editorWidths: [33.3, 33.3, 33.4],
+    })
+  })
+
+  it('keeps width state unchanged while resizing editor height', () => {
+    seedProject({ splitRatio: 55, previewWidth: 67.3 })
+    render(<App />)
+    const horizontal = screen.getByRole('separator', {
+      name: 'Resize editors',
+    })
+    const vertical = screen.getByRole('separator', {
+      name: 'Resize preview and output',
+    })
+
+    fireEvent.keyDown(horizontal, { key: 'ArrowDown' })
+
+    expect(horizontal).toHaveAttribute('aria-valuenow', '57')
+    expect(vertical).toHaveAttribute('aria-valuenow', '67.3')
+  })
+
   it.each([30, 55, 75])(
     'applies a persisted split ratio of %s to CSS and ARIA',
     (splitRatio) => {
       seedProject({ splitRatio })
       render(<App />)
-      const separator = screen.getByRole('separator')
+      const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
       expect(separator).toHaveAttribute('aria-valuenow', String(splitRatio))
       expect(separator.parentElement).toHaveStyle({
@@ -233,7 +386,7 @@ describe('App orchestration', () => {
   it('normalizes a corrupted persisted split ratio before CSS and ARIA', () => {
     seedProject({ splitRatio: 500 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
 
     expect(separator).toHaveAttribute('aria-valuenow', '75')
     expect(separator.parentElement).toHaveStyle({ '--editor-ratio': '75%' })
@@ -243,7 +396,7 @@ describe('App orchestration', () => {
     seedProject({ splitRatio: 55 })
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     const workspace = separator.parentElement
     workspace.style.paddingTop = '20px'
     workspace.style.paddingBottom = '20px'
@@ -305,7 +458,7 @@ describe('App orchestration', () => {
   it('clears stale drag state when pointer capture is lost', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     const workspace = separator.parentElement
     workspace.style.paddingTop = '20px'
     workspace.style.paddingBottom = '20px'
@@ -360,7 +513,7 @@ describe('App orchestration', () => {
   it('keeps pointer release safe when capture ownership changes', () => {
     seedProject({ splitRatio: 55 })
     render(<App />)
-    const separator = screen.getByRole('separator')
+    const separator = screen.getByRole('separator', { name: 'Resize editors' })
     separator.setPointerCapture = vi.fn()
     separator.hasPointerCapture = vi.fn(() => true)
     separator.releasePointerCapture = vi.fn(() => {
