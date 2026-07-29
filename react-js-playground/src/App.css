@@ -238,6 +238,28 @@
   box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
 }
 
+.editor-grid__panels .vertical-resize-handle span {
+  width: 3px;
+  height: calc(100% - 24px);
+  min-height: 96px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  box-shadow: 0 0 0 1px rgba(170, 180, 205, 0.08);
+  transition:
+    width 140ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.editor-grid__panels .vertical-resize-handle:hover span,
+.editor-grid__panels .vertical-resize-handle:focus-visible span,
+.editor-grid__panels .vertical-resize-handle--dragging span {
+  width: 5px;
+  height: calc(100% - 24px);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.16);
+}
+
 .editor-grid__tabs {
   display: none;
 }

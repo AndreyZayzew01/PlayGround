@@ -26,7 +26,10 @@ describe('responsive visual system', () => {
       /\.vertical-resize-handle span\s*\{[^}]*transition:[^}]*background-color/,
     )
     expect(appCss).toMatch(
-      /\.vertical-resize-handle span\s*\{[^}]*width:\s*4px[^}]*height:\s*52px/,
+      /\.editor-grid__panels \.vertical-resize-handle span\s*\{[^}]*width:\s*3px[^}]*height:\s*calc\(100%\s*-\s*24px\)[^}]*background:\s*var\(--text-muted\)/,
+    )
+    expect(appCss).toMatch(
+      /\.editor-grid__panels \.vertical-resize-handle:hover span,\s*\.editor-grid__panels \.vertical-resize-handle:focus-visible span,\s*\.editor-grid__panels \.vertical-resize-handle--dragging span\s*\{[^}]*width:\s*5px[^}]*background:\s*var\(--accent\)/,
     )
     expect(appCss).toContain('.workspace-separator')
   })
