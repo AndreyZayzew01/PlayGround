@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { openLintPanel } from '@codemirror/lint'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -80,14 +81,42 @@ describe('CodeEditor', () => {
     expect(view.state.doc.toString()).toBe('const value = 1')
   })
 
-  it('lets Tab move focus after Escape enables Tab focus mode', () => {
+  it('captures Tab until Escape temporarily enables Tab focus mode', () => {
     render(<CodeEditor {...props} language="javascript" />)
     const editor = screen.getByLabelText('JAVASCRIPT code editor')
+    const tabEvent = { key: 'Tab', code: 'Tab', keyCode: 9 }
 
     editor.focus()
-    fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape', keyCode: 27 })
+    expect(fireEvent.keyDown(editor, tabEvent)).toBe(false)
 
-    expect(fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })).toBe(true)
+    fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape' })
+
+    expect(fireEvent.keyDown(editor, tabEvent)).toBe(true)
+  })
+
+  it('closes active completion with Escape without enabling Tab focus mode', async () => {
+    render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value="console."
+      />,
+    )
+    const editor = screen.getByLabelText('JAVASCRIPT code editor')
+    const view = EditorView.findFromDOM(editor)
+    act(() => startCompletion(view))
+
+    await waitFor(() => {
+      expect(completionStatus(view.state)).toBe('active')
+    })
+
+    fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape' })
+
+    await waitFor(() => {
+      expect(completionStatus(view.state)).toBe(null)
+    })
+
+    expect(fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })).toBe(false)
   })
 
   it('reports the editor language when it loses focus', () => {

@@ -1,5 +1,6 @@
 import { css } from '@codemirror/lang-css'
-import { indentWithTab } from '@codemirror/commands'
+import { completionStatus } from '@codemirror/autocomplete'
+import { indentWithTab, temporarilySetTabFocusMode } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
@@ -119,6 +120,12 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     }),
     Prec.highest(keymap.of([
       indentWithTab,
+      {
+        key: 'Escape',
+        run: (view) => completionStatus(view.state)
+          ? false
+          : temporarilySetTabFocusMode(view),
+      },
       {
         key: 'Mod-Shift-f',
         run: () => {
