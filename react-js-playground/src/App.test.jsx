@@ -919,6 +919,7 @@ describe('App orchestration', () => {
     vi.useRealTimers()
     const user = userEvent.setup()
     const source = 'const x={a:1}'
+    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
     seedProject({ autoFormat: false })
     render(<App />)
 
@@ -930,6 +931,7 @@ describe('App orchestration', () => {
     await user.click(screen.getByRole('button', { name: 'Run' }))
 
     expect(editorView('javascript').state.doc.toString()).toBe(source)
+    expect(formatSource).not.toHaveBeenCalled()
   })
 
   it('keeps automatic formatting failures silent', async () => {
