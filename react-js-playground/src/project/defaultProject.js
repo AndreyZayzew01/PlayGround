@@ -16,6 +16,7 @@ export function createDefaultProject(language) {
       : "const button = document.querySelector('#hello')\n\nbutton.addEventListener('click', () => {\n  console.log('Hello!')\n})",
     language,
     autoRun: true,
+    autoFormat: false,
     activeEditor: 'html',
     splitRatio: 55,
     editorWidths: [...DEFAULT_EDITOR_WIDTHS],

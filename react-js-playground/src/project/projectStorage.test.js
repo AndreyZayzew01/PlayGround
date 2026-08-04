@@ -11,13 +11,18 @@ describe('projectStorage', () => {
     const result = loadProject(window.localStorage, 'ru-RU')
 
     expect(result).toEqual({ project: createDefaultProject('ru'), recovered: false })
+    expect(createDefaultProject('en').autoFormat).toBe(false)
     expect(result.project.html).toContain('Привет, Playground!')
     expect(result.project.html).toContain('Нажми меня')
     expect(result.project.javascript).toContain("console.log('Привет!')")
   })
 
   it('round-trips version 1 data', () => {
-    const project = { ...createDefaultProject('en'), javascript: '2 + 3' }
+    const project = {
+      ...createDefaultProject('en'),
+      javascript: '2 + 3',
+      autoFormat: true,
+    }
     saveProject(window.localStorage, project)
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toEqual(project)
     expect(loadProject(window.localStorage, 'en-US'))
@@ -37,6 +42,19 @@ describe('projectStorage', () => {
     expect(result.project.html).toBe('<main>Keep me</main>')
     expect(result.project.editorWidths).toEqual(DEFAULT_EDITOR_WIDTHS)
     expect(result.project.previewWidth).toBe(DEFAULT_PREVIEW_WIDTH)
+  })
+
+  it('migrates a version 1 project without an auto-format setting', () => {
+    const legacy = createDefaultProject('en')
+    delete legacy.autoFormat
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy))
+
+    const result = loadProject(window.localStorage, 'en-US')
+
+    expect(result).toEqual({
+      project: { ...legacy, autoFormat: false },
+      recovered: false,
+    })
   })
 
   it('repairs only damaged width settings', () => {

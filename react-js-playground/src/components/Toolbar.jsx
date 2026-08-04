@@ -3,12 +3,14 @@ import { t } from '../i18n/i18n.js'
 export function Toolbar({
   language,
   autoRun,
+  autoFormat,
   saveStatus,
   onRun,
   onFormatAll,
   onReset,
   onLanguageChange,
   onAutoRunChange,
+  onAutoFormatChange,
 }) {
   return (
     <div className="app-toolbar">
@@ -32,6 +34,15 @@ export function Toolbar({
           onChange={(event) => onAutoRunChange(event.target.checked)}
         />
         {t(language, 'toolbar.autoRun')}
+      </label>
+
+      <label>
+        <input
+          type="checkbox"
+          checked={autoFormat}
+          onChange={(event) => onAutoFormatChange(event.target.checked)}
+        />
+        {t(language, 'toolbar.autoFormat')}
       </label>
 
       <button type="button" onClick={onFormatAll}>

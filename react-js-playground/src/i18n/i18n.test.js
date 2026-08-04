@@ -25,6 +25,11 @@ describe('i18n', () => {
     expect(t('en', 'editor.group')).toBe('Editors')
     expect(t('en', 'editor.errors', { language: 'CSS' })).toBe('CSS errors')
     expect(t('en', 'output.group')).toBe('Output')
+    expect(t('en', 'toolbar.autoFormat')).toBe('Auto-format')
+  })
+
+  it('localizes the auto-format control', () => {
+    expect(t('ru', 'toolbar.autoFormat')).toBe('Автоформатирование')
   })
 
   it('localizes editor resize handles', () => {

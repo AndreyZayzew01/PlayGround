@@ -35,6 +35,7 @@ export function loadProject(storage, browserLanguage) {
       return {
         project: {
           ...saved,
+          autoFormat: saved.autoFormat === true,
           splitRatio: normalizeSplitRatio(saved.splitRatio),
           editorWidths: normalizeWidths(
             saved.editorWidths,
