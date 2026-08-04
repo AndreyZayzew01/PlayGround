@@ -1,6 +1,6 @@
 import { css } from '@codemirror/lang-css'
 import { html } from '@codemirror/lang-html'
-import { javascript } from '@codemirror/lang-javascript'
+import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
 import { lintGutter, linter } from '@codemirror/lint'
 import { Prec, StateEffect } from '@codemirror/state'
@@ -8,11 +8,20 @@ import { keymap, EditorView } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { normalizeDiagnostic } from '../diagnostics/diagnostics.js'
+import { javascriptMemberCompletionSource } from './javascriptCompletions.js'
 
 const languageExtensions = {
   html: html(),
   css: css(),
   javascript: javascript(),
+}
+
+const completionExtensions = {
+  html: [],
+  css: [],
+  javascript: javascriptLanguage.data.of({
+    autocomplete: javascriptMemberCompletionSource,
+  }),
 }
 
 export const diagnosticsChangedEffect = StateEffect.define()
@@ -79,6 +88,7 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
   return [
     basicSetup,
     languageExtensions[language],
+    completionExtensions[language],
     oneDark,
     lintGutter(),
     linter((view) => lintDiagnostics(
