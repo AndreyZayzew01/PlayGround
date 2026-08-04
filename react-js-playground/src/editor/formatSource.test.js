@@ -10,6 +10,11 @@ describe('formatSource', () => {
     await expect(formatSource(language, source)).resolves.toContain(expected)
   })
 
+  it('formats JavaScript without semicolons and with single quotes', async () => {
+    await expect(formatSource('javascript', 'const message = "hello";'))
+      .resolves.toBe("const message = 'hello'\n")
+  })
+
   it.each(['', '   ', '\n\t'])('returns blank source unchanged', async (source) => {
     await expect(formatSource('javascript', source)).resolves.toBe(source)
   })
