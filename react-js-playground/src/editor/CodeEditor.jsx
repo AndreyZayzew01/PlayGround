@@ -19,6 +19,8 @@ const formats = {
   javascript: { parser: 'babel', plugins: [babelPlugin, estreePlugin] },
 }
 
+const noop = () => {}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export async function formatSource(language, source) {
   if (!source.trim()) return source
@@ -39,7 +41,7 @@ export function CodeEditor({
   onDiagnosticsChange,
   onFormat,
   onRun,
-  onBlur,
+  onBlur = noop,
 }) {
   const containerRef = useRef(null)
   const viewRef = useRef(null)

@@ -120,6 +120,19 @@ describe('EditorGrid', () => {
     expect(onEditorBlur).toHaveBeenCalledWith('javascript')
   })
 
+  it('does not throw when an editor loses focus without a blur callback', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      render(<EditorGrid {...props} onEditorBlur={undefined} />)
+      fireEvent.blur(screen.getByLabelText('JAVASCRIPT code editor'))
+
+      expect(consoleError).not.toHaveBeenCalled()
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
   it('links each editor tab and panel in both directions', () => {
     render(<EditorGrid {...props} />)
 
