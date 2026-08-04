@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
-import * as CodeEditorModule from './editor/CodeEditor.jsx'
+import * as FormatSourceModule from './editor/formatSource.js'
 import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
@@ -919,7 +919,7 @@ describe('App orchestration', () => {
     vi.useRealTimers()
     const user = userEvent.setup()
     const source = 'const x={a:1}'
-    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
+    const formatSource = vi.spyOn(FormatSourceModule, 'formatSource')
     seedProject({ autoFormat: false })
     render(<App />)
 
@@ -939,7 +939,7 @@ describe('App orchestration', () => {
     const user = userEvent.setup()
     const pending = deferred()
     const invalid = 'const ='
-    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
+    const formatSource = vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => pending.promise)
     seedProject({ autoFormat: true })
     render(<App />)
@@ -962,7 +962,7 @@ describe('App orchestration', () => {
   it('does not apply stale automatic formatting after a code edit', async () => {
     vi.useRealTimers()
     const pending = deferred()
-    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
+    const formatSource = vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => pending.promise)
     seedProject({ autoFormat: true, javascript: 'const x={a:1}' })
     render(<App />)
@@ -984,7 +984,7 @@ describe('App orchestration', () => {
     const user = userEvent.setup()
     const first = deferred()
     const second = deferred()
-    vi.spyOn(CodeEditorModule, 'formatSource')
+    vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => second.promise)
     seedProject({ html: '<main>first</main>' })
@@ -1015,7 +1015,7 @@ describe('App orchestration', () => {
     const user = userEvent.setup()
     const first = deferred()
     const second = deferred()
-    vi.spyOn(CodeEditorModule, 'formatSource')
+    vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => first.promise)
       .mockImplementationOnce(() => second.promise)
     seedProject({ html: '<main>first</main>' })
@@ -1043,7 +1043,7 @@ describe('App orchestration', () => {
     vi.useRealTimers()
     const user = userEvent.setup()
     const pending = deferred()
-    vi.spyOn(CodeEditorModule, 'formatSource')
+    vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => pending.promise)
     seedProject({ html: '<main>first</main>' })
     render(<App />)
@@ -1067,7 +1067,7 @@ describe('App orchestration', () => {
     const user = userEvent.setup()
     const pending = deferred()
     const defaultHtml = createDefaultProject('en').html
-    vi.spyOn(CodeEditorModule, 'formatSource')
+    vi.spyOn(FormatSourceModule, 'formatSource')
       .mockImplementationOnce(() => pending.promise)
     seedProject({ html: defaultHtml })
     vi.spyOn(window, 'confirm').mockReturnValue(true)

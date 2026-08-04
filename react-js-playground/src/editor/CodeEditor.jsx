@@ -1,11 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import prettier from 'prettier/standalone'
-import babelPlugin from 'prettier/plugins/babel'
-import estreePlugin from 'prettier/plugins/estree'
-import htmlPlugin from 'prettier/plugins/html'
-import postcssPlugin from 'prettier/plugins/postcss'
 import {
   collectSyntaxDiagnostics,
   diagnosticsChangedEffect,
@@ -13,23 +8,7 @@ import {
   isValidDiagnosticRange,
 } from './editorExtensions.js'
 
-const formats = {
-  html: { parser: 'html', plugins: [htmlPlugin] },
-  css: { parser: 'css', plugins: [postcssPlugin] },
-  javascript: { parser: 'babel', plugins: [babelPlugin, estreePlugin] },
-}
-
 const noop = () => {}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export async function formatSource(language, source) {
-  if (!source.trim()) return source
-  return prettier.format(source, {
-    ...formats[language],
-    semi: false,
-    singleQuote: true,
-  })
-}
 
 export function CodeEditor({
   language,

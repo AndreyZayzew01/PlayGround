@@ -3,7 +3,7 @@ import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { openLintPanel } from '@codemirror/lint'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CodeEditor, formatSource } from './CodeEditor.jsx'
+import { CodeEditor } from './CodeEditor.jsx'
 import { t } from '../i18n/i18n.js'
 
 if (!Range.prototype.getClientRects) {
@@ -26,11 +26,6 @@ describe('CodeEditor', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-  })
-
-  it('formats JavaScript with Prettier', async () => {
-    await expect(formatSource('javascript', 'const x={a:1}'))
-      .resolves.toContain('const x = { a: 1 }')
   })
 
   it('exposes an accessible editor label', () => {
