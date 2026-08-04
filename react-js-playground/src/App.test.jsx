@@ -892,6 +892,91 @@ describe('App orchestration', () => {
     expect(editorView('javascript').state.doc.toString()).toBe(invalid)
   })
 
+  it('formats only the blurred editor when auto-format is enabled', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const originalHtml = '<main><span>Keep me</span></main>'
+    seedProject({
+      autoFormat: true,
+      html: originalHtml,
+    })
+    render(<App />)
+
+    expect(screen.getByRole('checkbox', { name: 'Auto-format' })).toBeChecked()
+    replaceEditor('javascript', 'const x={a:1}')
+    const javascriptEditor = screen.getByLabelText('JAVASCRIPT code editor')
+    javascriptEditor.focus()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    await waitFor(() => {
+      expect(editorView('javascript').state.doc.toString())
+        .toBe('const x = { a: 1 }\n')
+    })
+    expect(editorView('html').state.doc.toString()).toBe(originalHtml)
+  })
+
+  it('leaves the blurred editor unchanged when auto-format is disabled', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const source = 'const x={a:1}'
+    seedProject({ autoFormat: false })
+    render(<App />)
+
+    expect(screen.getByRole('checkbox', { name: 'Auto-format' }))
+      .not.toBeChecked()
+    replaceEditor('javascript', source)
+    const javascriptEditor = screen.getByLabelText('JAVASCRIPT code editor')
+    javascriptEditor.focus()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(editorView('javascript').state.doc.toString()).toBe(source)
+  })
+
+  it('keeps automatic formatting failures silent', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    const pending = deferred()
+    const invalid = 'const ='
+    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => pending.promise)
+    seedProject({ autoFormat: true })
+    render(<App />)
+
+    replaceEditor('javascript', invalid)
+    const javascriptEditor = screen.getByLabelText('JAVASCRIPT code editor')
+    javascriptEditor.focus()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+
+    expect(formatSource).toHaveBeenCalledWith('javascript', invalid)
+    await act(async () => {
+      pending.reject(new Error('invalid source'))
+      await pending.promise.catch(() => {})
+    })
+    expect(editorView('javascript').state.doc.toString()).toBe(invalid)
+    expect(screen.queryByText(t('en', 'notice.formatFailed')))
+      .not.toBeInTheDocument()
+  })
+
+  it('does not apply stale automatic formatting after a code edit', async () => {
+    vi.useRealTimers()
+    const pending = deferred()
+    const formatSource = vi.spyOn(CodeEditorModule, 'formatSource')
+      .mockImplementationOnce(() => pending.promise)
+    seedProject({ autoFormat: true, javascript: 'const x={a:1}' })
+    render(<App />)
+
+    fireEvent.blur(screen.getByLabelText('JAVASCRIPT code editor'))
+    expect(formatSource).toHaveBeenCalledWith('javascript', 'const x={a:1}')
+    replaceEditor('javascript', 'const latest = true')
+    await act(async () => {
+      pending.resolve('const x = { a: 1 }\n')
+      await pending.promise
+    })
+
+    expect(editorView('javascript').state.doc.toString())
+      .toBe('const latest = true')
+  })
+
   it('does not let a stale formatting failure replace a newer success', async () => {
     vi.useRealTimers()
     const user = userEvent.setup()

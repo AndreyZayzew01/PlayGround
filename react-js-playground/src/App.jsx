@@ -269,7 +269,10 @@ function App() {
     setStaticDiagnostics((current) => ({ ...current, [source]: items }))
   }, [])
 
-  const formatLanguages = useCallback(async (languages) => {
+  const formatLanguages = useCallback(async (
+    languages,
+    { silent = false } = {},
+  ) => {
     const generation = ++formatGenerationRef.current
     const snapshot = projectRef.current
     try {
@@ -289,15 +292,20 @@ function App() {
           ...formatted,
         ])
       })
-      setNotice(null)
+      if (!silent) setNotice(null)
     } catch {
       if (generation !== formatGenerationRef.current) return
-      setNotice('notice.formatFailed')
+      if (!silent) setNotice('notice.formatFailed')
     }
   }, [updateProject])
 
   const handleFormat = useCallback((language) => {
     void formatLanguages([language])
+  }, [formatLanguages])
+
+  const handleEditorBlur = useCallback((language) => {
+    if (!projectRef.current.autoFormat) return
+    void formatLanguages([language], { silent: true })
   }, [formatLanguages])
 
   const handleReset = useCallback(() => {
@@ -402,6 +410,7 @@ function App() {
         <Toolbar
           language={project.language}
           autoRun={project.autoRun}
+          autoFormat={project.autoFormat}
           saveStatus={saveStatus}
           onRun={runProject}
           onFormatAll={() => {
@@ -413,6 +422,9 @@ function App() {
           }}
           onAutoRunChange={(autoRun) => {
             updateProject((current) => ({ ...current, autoRun }))
+          }}
+          onAutoFormatChange={(autoFormat) => {
+            updateProject((current) => ({ ...current, autoFormat }))
           }}
         />
         {notice && <p role="status">{t(project.language, notice)}</p>}
@@ -435,6 +447,7 @@ function App() {
           onDiagnosticsChange={handleDiagnosticsChange}
           onFormat={handleFormat}
           onRun={runProject}
+          onEditorBlur={handleEditorBlur}
           editorWidths={project.editorWidths}
           onEditorWidthsChange={(editorWidths) => {
             updateProject((current) => ({ ...current, editorWidths }))
