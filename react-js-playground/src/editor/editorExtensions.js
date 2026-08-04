@@ -1,9 +1,10 @@
 import { css } from '@codemirror/lang-css'
+import { indentWithTab } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
 import { syntaxTree } from '@codemirror/language'
 import { lintGutter, linter } from '@codemirror/lint'
-import { Prec, StateEffect } from '@codemirror/state'
+import { EditorState, Prec, StateEffect } from '@codemirror/state'
 import { keymap, EditorView } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -90,6 +91,12 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     languageExtensions[language],
     completionExtensions[language],
     oneDark,
+    EditorState.tabSize.of(2),
+    EditorView.domEventHandlers({
+      blur: () => {
+        callbacksRef.current.onBlur(language)
+      },
+    }),
     lintGutter(),
     linter((view) => lintDiagnostics(
       view.state,
@@ -111,6 +118,7 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
       }
     }),
     Prec.highest(keymap.of([
+      indentWithTab,
       {
         key: 'Mod-Shift-f',
         run: () => {

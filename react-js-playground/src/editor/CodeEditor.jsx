@@ -39,6 +39,7 @@ export function CodeEditor({
   onDiagnosticsChange,
   onFormat,
   onRun,
+  onBlur,
 }) {
   const containerRef = useRef(null)
   const viewRef = useRef(null)
@@ -49,6 +50,7 @@ export function CodeEditor({
     onDiagnosticsChange,
     onFormat,
     onRun,
+    onBlur,
     diagnostics,
     interfaceLanguage,
   })
@@ -59,6 +61,7 @@ export function CodeEditor({
       onDiagnosticsChange,
       onFormat,
       onRun,
+      onBlur,
       diagnostics,
       interfaceLanguage,
     }
@@ -69,6 +72,7 @@ export function CodeEditor({
     onDiagnosticsChange,
     onFormat,
     onRun,
+    onBlur,
   ])
 
   useEffect(() => {

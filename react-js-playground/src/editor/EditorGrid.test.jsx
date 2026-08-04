@@ -13,6 +13,7 @@ const props = {
   onDiagnosticsChange: vi.fn(),
   onFormat: vi.fn(),
   onRun: vi.fn(),
+  onEditorBlur: vi.fn(),
   editorWidths: [33.3, 33.3, 33.4],
   onEditorWidthsChange: vi.fn(),
   labels: {
@@ -108,6 +109,15 @@ describe('EditorGrid', () => {
     await user.click(screen.getByRole('tab', { name: 'CSS' }))
 
     expect(onActiveEditorChange).toHaveBeenCalledWith('css')
+  })
+
+  it('reports the language of the editor that loses focus', () => {
+    const onEditorBlur = vi.fn()
+    render(<EditorGrid {...props} onEditorBlur={onEditorBlur} />)
+
+    fireEvent.blur(screen.getByLabelText('JAVASCRIPT code editor'))
+
+    expect(onEditorBlur).toHaveBeenCalledWith('javascript')
   })
 
   it('links each editor tab and panel in both directions', () => {

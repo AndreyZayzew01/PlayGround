@@ -20,6 +20,7 @@ describe('CodeEditor', () => {
     onDiagnosticsChange: vi.fn(),
     onFormat: vi.fn(),
     onRun: vi.fn(),
+    onBlur: vi.fn(),
   }
 
   afterEach(() => {
@@ -58,6 +59,44 @@ describe('CodeEditor', () => {
 
     expect(onRun).toHaveBeenCalledOnce()
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('indents and unindents JavaScript with Tab and Shift+Tab', () => {
+    render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        value="const value = 1"
+      />,
+    )
+    const editor = screen.getByLabelText('JAVASCRIPT code editor')
+    const view = EditorView.findFromDOM(editor)
+    act(() => view.dispatch({ selection: { anchor: 0 } }))
+
+    fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab' })
+    expect(view.state.doc.toString()).toBe('  const value = 1')
+
+    fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', shiftKey: true })
+    expect(view.state.doc.toString()).toBe('const value = 1')
+  })
+
+  it('lets Tab move focus after Escape enables Tab focus mode', () => {
+    render(<CodeEditor {...props} language="javascript" />)
+    const editor = screen.getByLabelText('JAVASCRIPT code editor')
+
+    editor.focus()
+    fireEvent.keyDown(editor, { key: 'Escape', code: 'Escape', keyCode: 27 })
+
+    expect(fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })).toBe(true)
+  })
+
+  it('reports the editor language when it loses focus', () => {
+    const onBlur = vi.fn()
+    render(<CodeEditor {...props} language="javascript" onBlur={onBlur} />)
+
+    fireEvent.blur(screen.getByLabelText('JAVASCRIPT code editor'))
+
+    expect(onBlur).toHaveBeenCalledWith('javascript')
   })
 
   it('reports parser diagnostics with positioned source information', async () => {

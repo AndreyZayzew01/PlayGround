@@ -26,6 +26,7 @@ export function EditorGrid({
   onDiagnosticsChange,
   onFormat,
   onRun,
+  onEditorBlur,
   editorWidths,
   onEditorWidthsChange,
   labels,
@@ -122,6 +123,7 @@ export function EditorGrid({
                 }}
                 onFormat={onFormat}
                 onRun={onRun}
+                onBlur={onEditorBlur}
               />
             </section>
           )
