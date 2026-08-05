@@ -420,6 +420,17 @@
   min-height: 0;
 }
 
+.app-output.app-output--javascript {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  row-gap: 0;
+}
+
+.app-output--javascript > .preview-pane,
+.app-output--javascript > .vertical-resize-handle {
+  display: none;
+}
+
 .preview-pane,
 .output-panel {
   min-width: 0;

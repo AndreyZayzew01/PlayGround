@@ -166,6 +166,108 @@ describe('App orchestration', () => {
       .toEqual({ answer: 5 })
   })
 
+  it('switches to JavaScript-only mode and restores the web workspace', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({
+      html: '<main>Saved HTML</main>',
+      css: 'main { color: red; }',
+      javascript: 'console.log("algorithm")',
+      editorWidths: [20, 30, 50],
+      previewWidth: 61,
+    })
+    const view = render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'JS only' }))
+
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
+    expect(screen.queryByLabelText('HTML code editor')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('CSS code editor')).not.toBeInTheDocument()
+    expect(screen.getByTitle('Preview')).not.toBeVisible()
+    expect(view.container.querySelector('.app-output'))
+      .toHaveClass('app-output--javascript')
+    expect(screen.getByRole('separator', { name: 'Resize editors' }))
+      .toBeVisible()
+    expect(screen.getByRole('tabpanel', { name: 'Console' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
+
+    expect(editorView('html').state.doc.toString()).toBe('<main>Saved HTML</main>')
+    expect(editorView('css').state.doc.toString()).toBe('main { color: red; }')
+    expect(editorView('javascript').state.doc.toString())
+      .toBe('console.log("algorithm")')
+    act(() => vi.advanceTimersByTime(300))
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY))
+    expect(saved.editorWidths).toEqual([20, 30, 50])
+    expect(saved.previewWidth).toBe(61)
+  })
+
+  it('restores JavaScript-only mode from local storage', () => {
+    seedProject({ workspaceMode: 'javascript', activeEditor: 'javascript' })
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
+      .toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
+    expect(screen.queryByLabelText('HTML code editor')).not.toBeInTheDocument()
+  })
+
+  it('formats only JavaScript through Format all in JavaScript mode', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const formatSource = vi.spyOn(FormatSourceModule, 'formatSource')
+    seedProject({
+      workspaceMode: 'javascript',
+      activeEditor: 'javascript',
+      html: '<main><span>keep</span></main>',
+      css: 'main{color:red}',
+      javascript: 'const value={answer:42}',
+    })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Format all' }))
+    await waitFor(() => expect(formatSource).toHaveBeenCalledTimes(1))
+
+    expect(formatSource).toHaveBeenCalledWith(
+      'javascript',
+      'const value={answer:42}',
+    )
+  })
+
+  it('keeps the selected workspace mode after reset', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ workspaceMode: 'javascript', activeEditor: 'javascript' })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+    expect(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
+      .toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
+  })
+
+  it('receives console events while the preview is hidden', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({
+      workspaceMode: 'javascript',
+      activeEditor: 'javascript',
+      javascript: 'console.log("visible output")',
+    })
+    render(<App />)
+
+    expect(screen.getByTitle('Preview')).not.toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    const frame = screen.getByTitle('Preview')
+    expect(frame).not.toBeVisible()
+    const acceptedRun = acceptRun(frame)
+    emitRunEvent(frame, acceptedRun, {
+      type: 'console',
+      level: 'log',
+      args: ['visible output'],
+    })
+
+    expect(screen.getByText('visible output')).toBeInTheDocument()
+  })
+
   it('waits 600 ms after a code change before autorunning', () => {
     seedProject({ autoRun: true })
     render(<App />)

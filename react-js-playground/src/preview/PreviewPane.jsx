@@ -68,6 +68,7 @@ function createPreviewBridge() {
 export function PreviewPane({
   run,
   onEvent,
+  hidden = false,
   labels,
 }) {
   const [bridge] = useState(createPreviewBridge)
@@ -101,6 +102,7 @@ export function PreviewPane({
   return (
     <section
       className={`preview-pane${isSeparateOpen ? ' preview-pane--fullscreen' : ''}`}
+      hidden={hidden}
       role={isSeparateOpen ? 'dialog' : undefined}
       aria-modal={isSeparateOpen ? 'true' : undefined}
       aria-label={
@@ -161,6 +163,7 @@ PreviewPane.propTypes = {
     timeoutMs: PropTypes.number.isRequired,
   }),
   onEvent: PropTypes.func.isRequired,
+  hidden: PropTypes.bool,
   labels: PropTypes.shape({
     title: PropTypes.string.isRequired,
     reload: PropTypes.string.isRequired,

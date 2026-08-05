@@ -20,6 +20,15 @@ describe('responsive visual system', () => {
     )
   })
 
+  it('expands output and hides preview controls in JavaScript mode', () => {
+    expect(appCss).toMatch(
+      /\.app-output\.app-output--javascript\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\)[^}]*row-gap:\s*0/,
+    )
+    expect(appCss).toMatch(
+      /\.app-output--javascript > \.preview-pane,\s*\.app-output--javascript > \.vertical-resize-handle\s*\{[^}]*display:\s*none/,
+    )
+  })
+
   it('uses the project ratio and resizable desktop panel columns', () => {
     expect(appCss).toMatch(/grid-template-rows:[^;]*var\(--editor-ratio\)/)
     expect(appCss).toMatch(

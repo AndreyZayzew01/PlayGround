@@ -29,6 +29,7 @@ import {
   normalizeSplitRatio,
   saveProject,
 } from './project/projectStorage.js'
+import { WORKSPACE_MODE_JAVASCRIPT } from './project/workspaceMode.js'
 
 const editorLanguages = ['html', 'css', 'javascript']
 const keyboardSplitStep = 2
@@ -269,6 +270,17 @@ function App() {
     setStaticDiagnostics((current) => ({ ...current, [source]: items }))
   }, [])
 
+  const handleWorkspaceModeChange = useCallback((workspaceMode) => {
+    updateProject((current) => ({
+      ...current,
+      workspaceMode,
+      activeEditor: workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+        ? 'javascript'
+        : current.activeEditor,
+    }))
+    setReveal(null)
+  }, [updateProject])
+
   const formatLanguages = useCallback(async (
     languages,
     { silent = false } = {},
@@ -309,10 +321,17 @@ function App() {
   }, [formatLanguages])
 
   const handleReset = useCallback(() => {
-    const language = projectRef.current.language
+    const { language, workspaceMode } = projectRef.current
     if (!window.confirm(t(language, 'confirm.reset'))) return
     formatGenerationRef.current += 1
-    updateProject(createDefaultProject(language))
+    const resetProject = createDefaultProject(language)
+    updateProject({
+      ...resetProject,
+      workspaceMode,
+      activeEditor: workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+        ? 'javascript'
+        : resetProject.activeEditor,
+    })
     setNotice(null)
     setReveal(null)
   }, [updateProject])
@@ -402,6 +421,10 @@ function App() {
     ...preparationDiagnostics,
     ...runtimeDiagnostics,
   ], project.language)
+  const javascriptOnly = project.workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+  const visibleDiagnostics = javascriptOnly
+    ? allDiagnostics.filter(({ source }) => source === 'javascript')
+    : allDiagnostics
 
   return (
     <div className="app-root">
@@ -409,14 +432,18 @@ function App() {
         <h1 className="app-title">{t(project.language, 'app.title')}</h1>
         <Toolbar
           language={project.language}
+          workspaceMode={project.workspaceMode}
           autoRun={project.autoRun}
           autoFormat={project.autoFormat}
           saveStatus={saveStatus}
           onRun={runProject}
           onFormatAll={() => {
-            void formatLanguages(editorLanguages)
+            void formatLanguages(
+              javascriptOnly ? ['javascript'] : editorLanguages,
+            )
           }}
           onReset={handleReset}
+          onWorkspaceModeChange={handleWorkspaceModeChange}
           onLanguageChange={(language) => {
             updateProject((current) => ({ ...current, language }))
           }}
@@ -437,6 +464,7 @@ function App() {
       >
         <EditorGrid
           project={project}
+          workspaceMode={project.workspaceMode}
           diagnostics={allDiagnostics}
           reveal={reveal}
           activeEditor={project.activeEditor}
@@ -498,7 +526,9 @@ function App() {
           <span aria-hidden="true" />
         </div>
         <ResizablePanelGroup
-          className="app-output"
+          className={`app-output${
+            javascriptOnly ? ' app-output--javascript' : ''
+          }`}
           widths={[project.previewWidth, 100 - project.previewWidth]}
           minimumWidths={OUTPUT_MIN_WIDTHS}
           defaultWidths={[
@@ -513,6 +543,7 @@ function App() {
           <PreviewPane
             run={run}
             onEvent={handlePreviewEvent}
+            hidden={javascriptOnly}
             labels={{
               title: t(project.language, 'preview.title'),
               reload: t(project.language, 'preview.reload'),
@@ -524,7 +555,7 @@ function App() {
             language={project.language}
             groupLabel={t(project.language, 'output.group')}
             logs={logs}
-            diagnostics={allDiagnostics}
+            diagnostics={visibleDiagnostics}
             result={result}
             onOpenDiagnostic={handleOpenDiagnostic}
           />
