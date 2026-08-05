@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { detectLanguage, t } from './i18n.js'
 
 describe('i18n', () => {
+  it('localizes workspace mode controls', () => {
+    expect(t('ru', 'toolbar.javascriptMode')).toBe('Только JS')
+    expect(t('ru', 'toolbar.webMode')).toBe('HTML + CSS + JS')
+    expect(t('en', 'toolbar.javascriptMode')).toBe('JS only')
+    expect(t('en', 'toolbar.webMode')).toBe('HTML + CSS + JS')
+  })
+
   it('detects Russian and falls back to English', () => {
     expect(detectLanguage('ru-RU')).toBe('ru')
     expect(detectLanguage('de-DE')).toBe('en')

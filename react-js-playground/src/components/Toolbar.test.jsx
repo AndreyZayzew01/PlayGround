@@ -17,6 +17,7 @@ describe('Toolbar', () => {
     render(
       <Toolbar
         language="ru"
+        workspaceMode="web"
         autoRun
         autoFormat={false}
         saveStatus="saved"
@@ -26,6 +27,7 @@ describe('Toolbar', () => {
         onLanguageChange={onLanguageChange}
         onAutoRunChange={onAutoRunChange}
         onAutoFormatChange={onAutoFormatChange}
+        onWorkspaceModeChange={vi.fn()}
       />,
     )
 
@@ -49,6 +51,7 @@ describe('Toolbar', () => {
     render(
       <Toolbar
         language="en"
+        workspaceMode="web"
         autoRun={false}
         autoFormat={false}
         saveStatus="saving"
@@ -58,10 +61,46 @@ describe('Toolbar', () => {
         onLanguageChange={vi.fn()}
         onAutoRunChange={vi.fn()}
         onAutoFormatChange={vi.fn()}
+        onWorkspaceModeChange={vi.fn()}
       />,
     )
 
     expect(screen.getByText(t('en', 'toolbar.saving'))).toBeInTheDocument()
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
+  })
+
+  it('switches between web and JavaScript-only modes', async () => {
+    const user = userEvent.setup()
+    const onWorkspaceModeChange = vi.fn()
+    const commonProps = {
+      language: 'ru',
+      autoRun: true,
+      autoFormat: false,
+      saveStatus: 'saved',
+      onRun: vi.fn(),
+      onFormatAll: vi.fn(),
+      onReset: vi.fn(),
+      onLanguageChange: vi.fn(),
+      onAutoRunChange: vi.fn(),
+      onAutoFormatChange: vi.fn(),
+      onWorkspaceModeChange,
+    }
+    const { rerender } = render(
+      <Toolbar {...commonProps} workspaceMode="web" />,
+    )
+
+    const jsOnly = screen.getByRole('button', { name: 'Только JS' })
+    expect(jsOnly).toHaveAttribute('aria-pressed', 'false')
+    await user.click(jsOnly)
+    expect(onWorkspaceModeChange).toHaveBeenCalledWith('javascript')
+
+    rerender(
+      <Toolbar {...commonProps} workspaceMode="javascript" />,
+    )
+
+    const webMode = screen.getByRole('button', { name: 'HTML + CSS + JS' })
+    expect(webMode).toHaveAttribute('aria-pressed', 'true')
+    await user.click(webMode)
+    expect(onWorkspaceModeChange).toHaveBeenLastCalledWith('web')
   })
 })

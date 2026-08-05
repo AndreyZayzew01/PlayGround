@@ -1,7 +1,12 @@
 import { t } from '../i18n/i18n.js'
+import {
+  WORKSPACE_MODE_JAVASCRIPT,
+  WORKSPACE_MODE_WEB,
+} from '../project/workspaceMode.js'
 
 export function Toolbar({
   language,
+  workspaceMode,
   autoRun,
   autoFormat,
   saveStatus,
@@ -11,6 +16,7 @@ export function Toolbar({
   onLanguageChange,
   onAutoRunChange,
   onAutoFormatChange,
+  onWorkspaceModeChange,
 }) {
   return (
     <div className="app-toolbar">
@@ -44,6 +50,23 @@ export function Toolbar({
         />
         {t(language, 'toolbar.autoFormat')}
       </label>
+
+      <button
+        type="button"
+        aria-pressed={workspaceMode === WORKSPACE_MODE_JAVASCRIPT}
+        onClick={() => onWorkspaceModeChange(
+          workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+            ? WORKSPACE_MODE_WEB
+            : WORKSPACE_MODE_JAVASCRIPT,
+        )}
+      >
+        {t(
+          language,
+          workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+            ? 'toolbar.webMode'
+            : 'toolbar.javascriptMode',
+        )}
+      </button>
 
       <button type="button" onClick={onFormatAll}>
         {t(language, 'toolbar.formatAll')}
