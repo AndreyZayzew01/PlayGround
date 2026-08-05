@@ -186,7 +186,19 @@
   min-height: 0;
 }
 
+.editor-grid.editor-grid--javascript {
+  grid-template-rows: minmax(0, 1fr);
+  row-gap: 0;
+}
+
 .editor-grid__panels {
+  min-height: 0;
+}
+
+.editor-grid--javascript .editor-grid__panels--single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   min-height: 0;
 }
 

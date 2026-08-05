@@ -5,6 +5,7 @@ import { EditorGrid } from './EditorGrid.jsx'
 
 const props = {
   project: { html: '', css: '', javascript: '', language: 'en' },
+  workspaceMode: 'web',
   diagnostics: [],
   reveal: null,
   activeEditor: 'html',
@@ -35,6 +36,29 @@ const props = {
 }
 
 describe('EditorGrid', () => {
+  it('renders only a full-width JavaScript region in JavaScript mode', () => {
+    const view = render(
+      <EditorGrid
+        {...props}
+        workspaceMode="javascript"
+        activeEditor="javascript"
+      />,
+    )
+
+    expect(screen.getByRole('region', { name: 'JavaScript' }))
+      .toBeInTheDocument()
+    expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'HTML' }))
+      .not.toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'CSS' }))
+      .not.toBeInTheDocument()
+    expect(screen.queryByRole('tablist', { name: 'Editors' }))
+      .not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    expect(view.container.querySelector('.editor-grid'))
+      .toHaveClass('editor-grid--javascript')
+  })
+
   it('renders all three accessible desktop tab panels', () => {
     render(<EditorGrid {...props} />)
 

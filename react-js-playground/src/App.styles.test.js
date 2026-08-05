@@ -11,6 +11,15 @@ const mobileCss = appCss.slice(
 )
 
 describe('responsive visual system', () => {
+  it('gives the JavaScript-only editor one full-width row and column', () => {
+    expect(appCss).toMatch(
+      /\.editor-grid\.editor-grid--javascript\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\)[^}]*row-gap:\s*0/,
+    )
+    expect(appCss).toMatch(
+      /\.editor-grid--javascript \.editor-grid__panels--single\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+    )
+  })
+
   it('uses the project ratio and resizable desktop panel columns', () => {
     expect(appCss).toMatch(/grid-template-rows:[^;]*var\(--editor-ratio\)/)
     expect(appCss).toMatch(
