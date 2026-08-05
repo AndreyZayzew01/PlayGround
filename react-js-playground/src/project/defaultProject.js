@@ -2,6 +2,7 @@ import {
   DEFAULT_EDITOR_WIDTHS,
   DEFAULT_PREVIEW_WIDTH,
 } from '../layout/panelWidths.js'
+import { WORKSPACE_MODE_WEB } from './workspaceMode.js'
 
 export function createDefaultProject(language) {
   const isRussian = language === 'ru'
@@ -17,6 +18,7 @@ export function createDefaultProject(language) {
     language,
     autoRun: true,
     autoFormat: false,
+    workspaceMode: WORKSPACE_MODE_WEB,
     activeEditor: 'html',
     splitRatio: 55,
     editorWidths: [...DEFAULT_EDITOR_WIDTHS],

@@ -5,6 +5,7 @@ import {
   normalizePreviewWidth,
   normalizeWidths,
 } from '../layout/panelWidths.js'
+import { normalizeWorkspaceMode } from './workspaceMode.js'
 
 export const STORAGE_KEY = 'html-css-js-playground:v1'
 export const MIN_SPLIT_RATIO = 30
@@ -36,6 +37,7 @@ export function loadProject(storage, browserLanguage) {
         project: {
           ...saved,
           autoFormat: saved.autoFormat === true,
+          workspaceMode: normalizeWorkspaceMode(saved.workspaceMode),
           splitRatio: normalizeSplitRatio(saved.splitRatio),
           editorWidths: normalizeWidths(
             saved.editorWidths,

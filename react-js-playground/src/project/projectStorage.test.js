@@ -57,6 +57,34 @@ describe('projectStorage', () => {
     })
   })
 
+  it('migrates a project without a workspace mode to web mode', () => {
+    const legacy = createDefaultProject('en')
+    delete legacy.workspaceMode
+    legacy.javascript = 'console.log(42)'
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(legacy))
+
+    const result = loadProject(window.localStorage, 'en-US')
+
+    expect(result.recovered).toBe(false)
+    expect(result.project.javascript).toBe('console.log(42)')
+    expect(result.project.workspaceMode).toBe('web')
+  })
+
+  it('repairs an unknown workspace mode without discarding code', () => {
+    const saved = {
+      ...createDefaultProject('en'),
+      workspaceMode: 'broken',
+      html: '<main>Keep me</main>',
+    }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved))
+
+    const result = loadProject(window.localStorage, 'en-US')
+
+    expect(result.recovered).toBe(false)
+    expect(result.project.html).toBe('<main>Keep me</main>')
+    expect(result.project.workspaceMode).toBe('web')
+  })
+
   it('repairs only damaged width settings', () => {
     const project = {
       ...createDefaultProject('en'),
