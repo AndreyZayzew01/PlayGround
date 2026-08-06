@@ -7,6 +7,12 @@ const fileKind = (path) => (path.endsWith('.css') ? 'css' : 'javascript')
 
 const isFile = (files, path) => files[path]?.type === 'file'
 
+const isRelativeSpecifier = (specifier) =>
+  specifier === '.' ||
+  specifier === '..' ||
+  specifier.startsWith('./') ||
+  specifier.startsWith('../')
+
 function pathExtension(path) {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
@@ -39,7 +45,7 @@ function normalizeRelativePath(importer, specifier) {
 }
 
 export function resolveModuleSpecifier({ importer, specifier, files }) {
-  if (!specifier.startsWith('.')) {
+  if (!isRelativeSpecifier(specifier)) {
     if (USER_RUNTIME_PACKAGES.has(specifier)) {
       return { ok: true, id: specifier, kind: 'package' }
     }

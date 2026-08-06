@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDefaultReactProject } from './defaultReactProject.js'
 import { compileReactProject } from './compileReactProject.js'
+import { reactCompilerLoader } from './reactCompilerLoader.js'
 
 const project = (sources, entryPath = 'src/main.jsx') => ({
   entryPath,
@@ -115,6 +116,30 @@ export default runtime.jsx('p', {})`,
     expect(result).not.toHaveProperty('modules')
   })
 
+  it('rejects a static template-literal require of the private JSX runtime', async () => {
+    const source = "const runtime = require(`react/jsx-runtime`)\nexport default runtime"
+    const from = source.indexOf('react/jsx-runtime')
+    const result = await compileReactProject(project({
+      'src/main.jsx': source,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedPackage',
+          source: 'src/main.jsx',
+          line: 1,
+          column: from + 1,
+          from,
+          to: from + 'react/jsx-runtime'.length,
+          variables: { package: 'react/jsx-runtime' },
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
   it('does not mark JSX runtime text inside an ordinary string as internal', async () => {
     const result = await compileReactProject(project({
       'src/main.jsx': `export default "require('react/jsx-runtime')"`,
@@ -127,7 +152,7 @@ export default runtime.jsx('p', {})`,
     expect(result.modules['src/main.jsx'].internalDependencies).toEqual([])
   })
 
-  it('returns a positioned diagnostic when the transform rejects parser-valid JSX', async () => {
+  it('returns a diagnostic when the transform rejects parser-valid JSX', async () => {
     await expect(
       compileReactProject(project({
         'src/main.jsx': 'export default function Icon() { return <svg:path /> }',
@@ -138,13 +163,50 @@ export default runtime.jsx('p', {})`,
         expect.objectContaining({
           code: 'react.transform',
           source: 'src/main.jsx',
-          line: 1,
-          column: expect.any(Number),
-          from: expect.any(Number),
-          to: expect.any(Number),
         }),
       ],
     })
+  })
+
+  it('omits positions when a transform error has no source mapping', async () => {
+    const compiler = await reactCompilerLoader.load()
+    const positionlessError = new Error('Transform failed without a location')
+    const compilerWithoutLocation = new Proxy(compiler, {
+      get(target, property, receiver) {
+        if (property !== 'transform') return Reflect.get(target, property, receiver)
+        return (source, options) => {
+          if (options.presets) throw positionlessError
+          return target.transform(source, options)
+        }
+      },
+    })
+    const loadSpy = vi
+      .spyOn(reactCompilerLoader, 'load')
+      .mockResolvedValue(compilerWithoutLocation)
+
+    let result
+    try {
+      result = await compileReactProject(project({
+        'src/main.jsx': 'export default <main />',
+      }))
+    } finally {
+      loadSpy.mockRestore()
+    }
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.transform',
+          source: 'src/main.jsx',
+          message: 'JavaScript or JSX could not be transformed',
+        }),
+      ],
+    })
+    expect(result.diagnostics[0]).not.toHaveProperty('line')
+    expect(result.diagnostics[0]).not.toHaveProperty('column')
+    expect(result.diagnostics[0]).not.toHaveProperty('from')
+    expect(result.diagnostics[0]).not.toHaveProperty('to')
   })
 
   it('combines CSS once in deterministic dependency-first traversal order', async () => {

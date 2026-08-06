@@ -62,6 +62,25 @@ describe('resolveModuleSpecifier', () => {
     })
   })
 
+  it('treats a leading-dot bare name as an unsupported package', () => {
+    const dottedFiles = {
+      ...files,
+      'src/.foo.js': file('export default 1'),
+    }
+
+    expect(
+      resolveModuleSpecifier({
+        importer: 'src/App.jsx',
+        specifier: '.foo',
+        files: dottedFiles,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'react.unsupportedPackage',
+      variables: { package: '.foo' },
+    })
+  })
+
   it('rejects paths that escape the project root', () => {
     expect(
       resolveModuleSpecifier({ importer: 'src/App.jsx', specifier: '../../secret', files }),

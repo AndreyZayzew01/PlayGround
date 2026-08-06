@@ -20,7 +20,6 @@ const withMessage = (diagnostic) => ({
 })
 
 function offsetForLocation(source, location) {
-  if (!location || !Number.isInteger(location.line)) return 0
   const lines = source.split('\n')
   const lineIndex = Math.max(0, Math.min(lines.length - 1, location.line - 1))
   return lines
@@ -29,26 +28,67 @@ function offsetForLocation(source, location) {
     Math.max(0, location.column ?? 0)
 }
 
+function locationForOffset(source, offset) {
+  const before = source.slice(0, offset)
+  const lines = before.split('\n')
+  return { line: lines.length, column: lines.at(-1).length }
+}
+
 function compilerDiagnostic(error, code, id, source) {
-  const rawPosition = Number.isInteger(error.pos)
-    ? error.pos
-    : offsetForLocation(source, error.loc)
-  const from = source.length > 0
-    ? Math.max(0, Math.min(source.length - 1, rawPosition))
-    : 0
-  return withMessage({
+  const hasPosition = Number.isInteger(error.pos)
+  const hasLocation =
+    Number.isInteger(error.loc?.line) &&
+    error.loc.line >= 1 &&
+    Number.isInteger(error.loc?.column) &&
+    error.loc.column >= 0
+  const diagnostic = {
     code,
     source: id,
-    line: error.loc?.line ?? 1,
-    column: (error.loc?.column ?? from) + 1,
-    from,
-    to: source.length > 0 ? Math.min(source.length, from + 1) : 0,
-  })
+  }
+
+  if (hasPosition || hasLocation) {
+    const rawPosition = hasPosition
+      ? error.pos
+      : offsetForLocation(source, error.loc)
+    const from = source.length > 0
+      ? Math.max(0, Math.min(source.length - 1, rawPosition))
+      : 0
+    const location = hasLocation
+      ? error.loc
+      : locationForOffset(source, from)
+    Object.assign(diagnostic, {
+      line: location.line,
+      column: location.column + 1,
+      from,
+      to: source.length > 0 ? Math.min(source.length, from + 1) : 0,
+    })
+  }
+
+  return withMessage(diagnostic)
 }
 
 function sourceDependency(node) {
   return {
     specifier: node.value,
+    line: node.loc.start.line,
+    column: node.loc.start.column + 2,
+    from: node.start + 1,
+    to: node.end - 1,
+  }
+}
+
+function staticRequireDependency(node) {
+  if (node?.type === 'StringLiteral') return sourceDependency(node)
+  if (
+    node?.type !== 'TemplateLiteral' ||
+    node.expressions.length > 0 ||
+    node.quasis.length !== 1
+  ) {
+    return null
+  }
+
+  return {
+    specifier: node.quasis[0].value.cooked ?? node.quasis[0].value.raw,
     line: node.loc.start.line,
     column: node.loc.start.column + 2,
     from: node.start + 1,
@@ -107,14 +147,12 @@ function inspectJavaScript(compiler, id, source) {
       }))
     }
 
-    if (
+    const requireDependency =
       value.type === 'CallExpression' &&
       value.callee?.type === 'Identifier' &&
       value.callee.name === 'require' &&
-      value.arguments?.[0]?.type === 'StringLiteral'
-    ) {
-      dependencies.push(sourceDependency(value.arguments[0]))
-    }
+      staticRequireDependency(value.arguments?.[0])
+    if (requireDependency) dependencies.push(requireDependency)
 
     for (const child of Object.values(value)) {
       if (Array.isArray(child)) child.forEach(walk)
