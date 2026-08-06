@@ -140,6 +140,42 @@ export default runtime.jsx('p', {})`,
     expect(result).not.toHaveProperty('modules')
   })
 
+  it('rejects an optional require of the private JSX runtime', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `const runtime = require?.('react/jsx-runtime')
+export default runtime`,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedPackage',
+          source: 'src/main.jsx',
+          variables: { package: 'react/jsx-runtime' },
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
+  it('resolves an optional require through the normal dependency graph', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `const dependency = require?.('./dependency.js')
+export default dependency`,
+      'src/dependency.js': 'export default 42',
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(Object.keys(result.modules)).toEqual([
+      'src/main.jsx',
+      'src/dependency.js',
+    ])
+    expect(result.modules['src/main.jsx'].dependencies).toMatchObject({
+      './dependency.js': 'src/dependency.js',
+    })
+  })
+
   it('does not mark JSX runtime text inside an ordinary string as internal', async () => {
     const result = await compileReactProject(project({
       'src/main.jsx': `export default "require('react/jsx-runtime')"`,
@@ -367,5 +403,24 @@ export default runtime.jsx('p', {})`,
         to: expect.any(Number),
       }),
     ])
+  })
+
+  it('preserves a parser position at the end of the source', async () => {
+    const source = 'export default ('
+    const result = await compileReactProject(project({
+      'src/main.jsx': source,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.syntax',
+          source: 'src/main.jsx',
+          from: source.length,
+          to: source.length,
+        }),
+      ],
+    })
   })
 })

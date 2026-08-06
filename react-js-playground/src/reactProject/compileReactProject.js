@@ -50,9 +50,7 @@ function compilerDiagnostic(error, code, id, source) {
     const rawPosition = hasPosition
       ? error.pos
       : offsetForLocation(source, error.loc)
-    const from = source.length > 0
-      ? Math.max(0, Math.min(source.length - 1, rawPosition))
-      : 0
+    const from = Math.max(0, Math.min(source.length, rawPosition))
     const location = hasLocation
       ? error.loc
       : locationForOffset(source, from)
@@ -65,6 +63,15 @@ function compilerDiagnostic(error, code, id, source) {
   }
 
   return withMessage(diagnostic)
+}
+
+function isRequireCall(node) {
+  return (
+    node?.type === 'CallExpression' ||
+    node?.type === 'OptionalCallExpression'
+  ) &&
+    node.callee?.type === 'Identifier' &&
+    node.callee.name === 'require'
 }
 
 function sourceDependency(node) {
@@ -147,10 +154,7 @@ function inspectJavaScript(compiler, id, source) {
       }))
     }
 
-    const requireDependency =
-      value.type === 'CallExpression' &&
-      value.callee?.type === 'Identifier' &&
-      value.callee.name === 'require' &&
+    const requireDependency = isRequireCall(value) &&
       staticRequireDependency(value.arguments?.[0])
     if (requireDependency) dependencies.push(requireDependency)
 
@@ -344,12 +348,7 @@ function staticRequires(ast) {
   function walk(value) {
     if (!value || typeof value !== 'object' || seen.has(value)) return
     seen.add(value)
-    if (
-      value.type === 'CallExpression' &&
-      value.callee?.type === 'Identifier' &&
-      value.callee.name === 'require' &&
-      value.arguments?.[0]?.type === 'StringLiteral'
-    ) {
+    if (isRequireCall(value) && value.arguments?.[0]?.type === 'StringLiteral') {
       specifiers.add(value.arguments[0].value)
     }
     for (const child of Object.values(value)) {
