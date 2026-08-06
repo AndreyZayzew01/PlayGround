@@ -237,6 +237,34 @@
   overflow: hidden;
 }
 
+.react-workspace {
+  --react-split-ratio: 58%;
+
+  display: grid;
+  grid-template-rows: minmax(0, var(--react-split-ratio)) 12px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.react-workspace__top,
+.react-workspace__bottom,
+.react-workspace__editor-group,
+.react-workspace__output-group,
+.react-workspace__editor {
+  min-width: 0;
+  min-height: 0;
+}
+
+.react-workspace__editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-medium);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+
 .editor-grid {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -735,6 +763,11 @@
 
 .workspace-separator:hover span,
 .workspace-separator:focus-visible span {
+  width: 72px;
+  background: var(--accent);
+}
+
+.workspace-separator--dragging span {
   width: 72px;
   background: var(--accent);
 }

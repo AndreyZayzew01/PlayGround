@@ -1,0 +1,94 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { createDefaultReactProject } from './reactProjectModel.js'
+import { ReactWorkspace } from './ReactWorkspace.jsx'
+
+function createProps(overrides = {}) {
+  return {
+    language: 'en',
+    project: createDefaultReactProject(),
+    diagnostics: [],
+    reveal: null,
+    logs: [],
+    run: null,
+    onProjectChange: vi.fn(),
+    onRun: vi.fn(),
+    onFormatFile: vi.fn(),
+    onEditorBlur: vi.fn(),
+    onDiagnosticsChange: vi.fn(),
+    onOpenDiagnostic: vi.fn(),
+    onPreviewEvent: vi.fn(),
+    ...overrides,
+  }
+}
+
+describe('ReactWorkspace', () => {
+  it('composes Explorer and Editor above Preview and Output', () => {
+    const props = createProps()
+    const { container } = render(<ReactWorkspace {...props} />)
+    const workspace = container.querySelector('.react-workspace')
+
+    expect(workspace).toHaveStyle({ '--react-split-ratio': '58%' })
+    expect(workspace.querySelector('.react-workspace__top'))
+      .toContainElement(screen.getByRole('tree'))
+    expect(workspace.querySelector('.react-workspace__top'))
+      .toContainElement(screen.getByRole('tablist', { name: 'Open files' }))
+    expect(workspace.querySelector('.react-workspace__bottom'))
+      .toContainElement(screen.getByTitle('React preview'))
+    expect(workspace.querySelector('.react-workspace__bottom'))
+      .toContainElement(screen.getByRole('tablist', { name: 'Output' }))
+    expect(screen.queryByRole('tab', { name: 'Result' })).not.toBeInTheDocument()
+  })
+
+  it('keeps explorer, row split, and preview widths controlled independently', () => {
+    const onProjectChange = vi.fn()
+    const project = {
+      ...createDefaultReactProject(),
+      explorerWidth: 27,
+      splitRatio: 61,
+      previewWidth: 63,
+    }
+    render(<ReactWorkspace {...createProps({ project, onProjectChange })} />)
+
+    const explorerHandle = screen.getByRole('separator', {
+      name: 'Resize explorer and editor',
+    })
+    const rowsHandle = screen.getByRole('separator', {
+      name: 'Resize React rows',
+    })
+    const previewHandle = screen.getByRole('separator', {
+      name: 'Resize preview and output',
+    })
+    vi.spyOn(explorerHandle.parentElement, 'getBoundingClientRect').mockReturnValue({
+      width: 1200,
+    })
+    vi.spyOn(previewHandle.parentElement, 'getBoundingClientRect').mockReturnValue({
+      width: 1200,
+    })
+
+    fireEvent.keyDown(explorerHandle, { key: 'ArrowRight' })
+    fireEvent.keyDown(rowsHandle, { key: 'ArrowDown' })
+    fireEvent.keyDown(previewHandle, { key: 'ArrowLeft' })
+
+    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
+      explorerWidth: 28,
+      splitRatio: 61,
+      previewWidth: 63,
+    }))
+    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
+      explorerWidth: 27,
+      splitRatio: 62,
+      previewWidth: 63,
+    }))
+    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
+      explorerWidth: 27,
+      splitRatio: 61,
+      previewWidth: 62,
+    }))
+
+    fireEvent.doubleClick(rowsHandle)
+    expect(onProjectChange).toHaveBeenLastCalledWith(expect.objectContaining({
+      splitRatio: 58,
+    }))
+  })
+})

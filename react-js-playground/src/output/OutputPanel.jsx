@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n/i18n.js'
 
-const tabs = ['console', 'errors', 'result']
+const allTabs = ['console', 'errors', 'result']
 
 function serializeValue(value) {
   if (typeof value === 'string') return value
@@ -88,15 +88,21 @@ export function OutputPanel({
   logs,
   diagnostics,
   result,
+  visibleTabs = allTabs,
   onOpenDiagnostic,
 }) {
   const [activeTab, setActiveTab] = useState('console')
   const tabRefs = useRef([])
+  const tabs = allTabs.filter((tab) => visibleTabs.includes(tab))
   const labels = {
     console: t(language, 'output.console'),
     errors: t(language, 'output.errors'),
     result: t(language, 'output.result'),
   }
+
+  useEffect(() => {
+    if (!tabs.includes(activeTab)) setActiveTab(tabs[0] ?? 'console')
+  }, [activeTab, tabs])
 
   function handleTabKeyDown(event, currentIndex) {
     let nextIndex = null
@@ -137,7 +143,7 @@ export function OutputPanel({
         ))}
       </div>
 
-      <section
+      {tabs.includes('console') && <section
         id="output-panel-console"
         role="tabpanel"
         aria-labelledby="output-tab-console"
@@ -155,9 +161,9 @@ export function OutputPanel({
             ))}
           </ol>
         )}
-      </section>
+      </section>}
 
-      <section
+      {tabs.includes('errors') && <section
         id="output-panel-errors"
         role="tabpanel"
         aria-labelledby="output-tab-errors"
@@ -179,9 +185,9 @@ export function OutputPanel({
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
-      <section
+      {tabs.includes('result') && <section
         id="output-panel-result"
         role="tabpanel"
         aria-labelledby="output-tab-result"
@@ -193,7 +199,7 @@ export function OutputPanel({
         ) : (
           <pre>{formatResultValue(result)}</pre>
         )}
-      </section>
+      </section>}
     </section>
   )
 }

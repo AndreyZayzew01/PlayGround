@@ -146,6 +146,54 @@ describe('OutputPanel', () => {
     expect(errorsTab).toHaveAttribute('tabindex', '0')
   })
 
+  it('wraps keyboard navigation across only visible tabs', async () => {
+    const user = userEvent.setup()
+    render(
+      <OutputPanel
+        language="en"
+        groupLabel="Output"
+        logs={[]}
+        diagnostics={[]}
+        result={{ hidden: true }}
+        visibleTabs={['console', 'errors']}
+        onOpenDiagnostic={vi.fn()}
+      />,
+    )
+
+    const consoleTab = screen.getByRole('tab', { name: 'Console' })
+    const errorsTab = screen.getByRole('tab', { name: 'Errors' })
+    expect(screen.queryByRole('tab', { name: 'Result' })).not.toBeInTheDocument()
+
+    consoleTab.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(errorsTab).toHaveFocus()
+    expect(errorsTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{ArrowRight}')
+    expect(consoleTab).toHaveFocus()
+    expect(consoleTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('repairs an active tab when that tab is removed', async () => {
+    const user = userEvent.setup()
+    const props = {
+      language: 'en',
+      groupLabel: 'Output',
+      logs: [],
+      diagnostics: [],
+      result: { total: 5 },
+      onOpenDiagnostic: vi.fn(),
+    }
+    const { rerender } = render(<OutputPanel {...props} />)
+
+    await user.click(screen.getByRole('tab', { name: 'Result' }))
+    rerender(<OutputPanel {...props} visibleTabs={['console', 'errors']} />)
+
+    expect(screen.getByRole('tab', { name: 'Console' }))
+      .toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Console' })).toBeInTheDocument()
+  })
+
   it('uses the provided localized output group label', () => {
     render(
       <OutputPanel
