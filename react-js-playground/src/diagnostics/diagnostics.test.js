@@ -85,4 +85,24 @@ describe('diagnostics', () => {
       { ...base, line: 2, column: 1 },
     ], 'en')).toHaveLength(2)
   })
+
+  it.each([
+    ['react.missingEntry', 'React project entry file was not found'],
+    ['react.missingModule', 'Import not found'],
+    ['react.rootEscape', 'Import escapes the project root'],
+    ['react.unsupportedPackage', 'Package is not supported'],
+    ['react.dynamicImport', 'Dynamic import is not supported'],
+    ['react.circularCss', 'Circular CSS import detected'],
+    ['react.syntax', 'Could not compile the React project'],
+    ['react.runnerFailure', 'Could not run the React project'],
+  ])('localizes %s without replacing the original message', (code, explanation) => {
+    const item = normalizeDiagnostic({
+      code,
+      source: 'src/App.jsx',
+      message: 'Original compiler message',
+    }, 'en')
+
+    expect(item.explanation).toBe(explanation)
+    expect(item.message).toBe('Original compiler message')
+  })
 })

@@ -82,3 +82,11 @@ export async function formatSource(language, source) {
     singleQuote: true,
   })
 }
+
+export function languageForReactPath(path) {
+  return path.endsWith('.css') ? 'css' : 'javascript'
+}
+
+export function formatReactFile(path, content) {
+  return formatSource(languageForReactPath(path), content)
+}

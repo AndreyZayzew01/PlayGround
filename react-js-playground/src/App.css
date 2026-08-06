@@ -237,6 +237,10 @@
   overflow: hidden;
 }
 
+.app-main--react {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .react-workspace {
   --react-split-ratio: 58%;
 

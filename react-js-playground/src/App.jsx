@@ -11,6 +11,9 @@ import {
   OUTPUT_MIN_WIDTHS,
 } from './layout/panelWidths.js'
 import { OutputPanel } from './output/OutputPanel.jsx'
+import { ReactWorkspace } from './reactProject/ReactWorkspace.jsx'
+import { useReactWorkspace } from './reactProject/useReactWorkspace.js'
+import { ensureReactProject } from './reactProject/reactProjectModel.js'
 import { PreviewPane } from './preview/PreviewPane.jsx'
 import {
   instrumentJavaScript,
@@ -29,7 +32,10 @@ import {
   normalizeSplitRatio,
   saveProject,
 } from './project/projectStorage.js'
-import { WORKSPACE_MODE_JAVASCRIPT } from './project/workspaceMode.js'
+import {
+  WORKSPACE_MODE_JAVASCRIPT,
+  WORKSPACE_MODE_REACT,
+} from './project/workspaceMode.js'
 
 const editorLanguages = ['html', 'css', 'javascript']
 const keyboardSplitStep = 2
@@ -125,6 +131,16 @@ function App() {
     })
   }, [])
 
+  const reactWorkspace = useReactWorkspace({
+    project,
+    updateProject,
+    language: project.language,
+    autoRun: project.autoRun,
+    autoFormat: project.autoFormat,
+  })
+  const { runProject: runReactProject } = reactWorkspace
+  const reactMode = project.workspaceMode === WORKSPACE_MODE_REACT
+
   const cancelPendingAutoRun = useCallback(() => {
     if (autoRunTimerRef.current === null) return
     window.clearTimeout(autoRunTimerRef.current)
@@ -183,7 +199,9 @@ function App() {
 
   useEffect(() => {
     cancelPendingAutoRun()
-    if (!project.autoRun) return undefined
+    if (!project.autoRun || project.workspaceMode === WORKSPACE_MODE_REACT) {
+      return undefined
+    }
     autoRunTimerRef.current = window.setTimeout(runProject, 600)
     return cancelPendingAutoRun
   }, [
@@ -192,6 +210,7 @@ function App() {
     project.css,
     project.html,
     project.javascript,
+    project.workspaceMode,
     runProject,
   ])
 
@@ -205,11 +224,15 @@ function App() {
         return
       }
       event.preventDefault()
-      runProject()
+      if (projectRef.current.workspaceMode === WORKSPACE_MODE_REACT) {
+        void runReactProject()
+      } else {
+        runProject()
+      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [runProject])
+  }, [runReactProject, runProject])
 
   const handlePreviewEvent = useCallback((event) => {
     const activeRun = runRef.current
@@ -271,13 +294,18 @@ function App() {
   }, [])
 
   const handleWorkspaceModeChange = useCallback((workspaceMode) => {
-    updateProject((current) => ({
-      ...current,
-      workspaceMode,
-      activeEditor: workspaceMode === WORKSPACE_MODE_JAVASCRIPT
-        ? 'javascript'
-        : current.activeEditor,
-    }))
+    updateProject((current) => {
+      const next = workspaceMode === WORKSPACE_MODE_REACT
+        ? ensureReactProject(current)
+        : current
+      return {
+        ...next,
+        workspaceMode,
+        activeEditor: workspaceMode === WORKSPACE_MODE_JAVASCRIPT
+          ? 'javascript'
+          : next.activeEditor,
+      }
+    })
     setReveal(null)
   }, [updateProject])
 
@@ -323,6 +351,10 @@ function App() {
   const handleReset = useCallback(() => {
     const { language, workspaceMode } = projectRef.current
     if (!window.confirm(t(language, 'confirm.reset'))) return
+    if (workspaceMode === WORKSPACE_MODE_REACT) {
+      reactWorkspace.reset()
+      return
+    }
     formatGenerationRef.current += 1
     const resetProject = createDefaultProject(language)
     updateProject({
@@ -334,7 +366,7 @@ function App() {
     })
     setNotice(null)
     setReveal(null)
-  }, [updateProject])
+  }, [reactWorkspace, updateProject])
 
   const handleOpenDiagnostic = useCallback((diagnostic) => {
     if (!editorLanguages.includes(diagnostic.source)) return
@@ -436,8 +468,12 @@ function App() {
           autoRun={project.autoRun}
           autoFormat={project.autoFormat}
           saveStatus={saveStatus}
-          onRun={runProject}
+          onRun={reactMode ? reactWorkspace.runProject : runProject}
           onFormatAll={() => {
+            if (reactMode) {
+              void reactWorkspace.formatAll()
+              return
+            }
             void formatLanguages(
               javascriptOnly ? ['javascript'] : editorLanguages,
             )
@@ -459,9 +495,27 @@ function App() {
 
       <main
         ref={workspaceRef}
-        className="app-main"
+        className={`app-main${reactMode ? ' app-main--react' : ''}`}
         style={{ '--editor-ratio': `${project.splitRatio}%` }}
       >
+        {reactMode ? (
+          <ReactWorkspace
+            language={project.language}
+            project={project.reactProject}
+            diagnostics={reactWorkspace.diagnostics}
+            reveal={reactWorkspace.reveal}
+            logs={reactWorkspace.logs}
+            run={reactWorkspace.run}
+            onProjectChange={reactWorkspace.handleProjectChange}
+            onRun={reactWorkspace.runProject}
+            onFormatFile={reactWorkspace.formatFile}
+            onEditorBlur={reactWorkspace.handleEditorBlur}
+            onDiagnosticsChange={reactWorkspace.onDiagnosticsChange}
+            onOpenDiagnostic={reactWorkspace.handleOpenDiagnostic}
+            onPreviewEvent={reactWorkspace.handlePreviewEvent}
+          />
+        ) : (
+          <>
         <EditorGrid
           project={project}
           workspaceMode={project.workspaceMode}
@@ -560,6 +614,8 @@ function App() {
             onOpenDiagnostic={handleOpenDiagnostic}
           />
         </ResizablePanelGroup>
+          </>
+        )}
       </main>
     </div>
   )

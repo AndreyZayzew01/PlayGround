@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatSource } from './formatSource.js'
+import { formatReactFile, formatSource, languageForReactPath } from './formatSource.js'
 
 describe('formatSource', () => {
   it.each([
@@ -22,5 +22,13 @@ describe('formatSource', () => {
   it('rejects an unsupported language with a readable error', async () => {
     await expect(formatSource('typescript', 'const value: number = 1'))
       .rejects.toThrow('Unsupported formatter language: typescript')
+  })
+
+  it('selects a formatter from a React virtual file path', async () => {
+    expect(languageForReactPath('src/App.jsx')).toBe('javascript')
+    expect(languageForReactPath('src/components/Counter.js')).toBe('javascript')
+    expect(languageForReactPath('src/styles.css')).toBe('css')
+    await expect(formatReactFile('src/App.jsx', 'const App=()=> <main/>'))
+      .resolves.toContain('const App = () => <main />')
   })
 })

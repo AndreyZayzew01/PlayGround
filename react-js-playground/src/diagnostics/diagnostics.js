@@ -19,6 +19,18 @@ function explain(input, language) {
     return t(language, 'diagnostic.unsafeUrl', input.variables)
   }
   if (input.code === 'runtime.timeout') return t(language, 'diagnostic.timeout')
+  const reactExplanations = {
+    'react.missingEntry': 'reactError.missingEntry',
+    'react.missingModule': 'reactError.missingImport',
+    'react.rootEscape': 'reactError.outsideRoot',
+    'react.unsupportedPackage': 'reactError.unsupportedPackage',
+    'react.dynamicImport': 'reactError.dynamicImport',
+    'react.circularCss': 'reactError.circularCss',
+    'react.syntax': 'reactError.compile',
+    'react.transform': 'reactError.compile',
+    'react.runnerFailure': 'reactError.runner',
+  }
+  if (reactExplanations[input.code]) return t(language, reactExplanations[input.code])
   const normalized = cleanMessage(input.message)
   const referenceMatch = normalized.match(referencePattern)
   if (referenceMatch) {

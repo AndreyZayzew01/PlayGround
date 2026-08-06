@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { t } from '../i18n/i18n.js'
 
 const allTabs = ['console', 'errors', 'result']
@@ -94,15 +94,12 @@ export function OutputPanel({
   const [activeTab, setActiveTab] = useState('console')
   const tabRefs = useRef([])
   const tabs = allTabs.filter((tab) => visibleTabs.includes(tab))
+  const selectedTab = tabs.includes(activeTab) ? activeTab : tabs[0] ?? null
   const labels = {
     console: t(language, 'output.console'),
     errors: t(language, 'output.errors'),
     result: t(language, 'output.result'),
   }
-
-  useEffect(() => {
-    if (!tabs.includes(activeTab)) setActiveTab(tabs[0] ?? 'console')
-  }, [activeTab, tabs])
 
   function handleTabKeyDown(event, currentIndex) {
     let nextIndex = null
@@ -129,9 +126,9 @@ export function OutputPanel({
             type="button"
             id={`output-tab-${tab}`}
             role="tab"
-            aria-selected={activeTab === tab}
+            aria-selected={selectedTab === tab}
             aria-controls={`output-panel-${tab}`}
-            tabIndex={activeTab === tab ? 0 : -1}
+            tabIndex={selectedTab === tab ? 0 : -1}
             onClick={() => setActiveTab(tab)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
@@ -148,7 +145,7 @@ export function OutputPanel({
         role="tabpanel"
         aria-labelledby="output-tab-console"
         aria-label={labels.console}
-        hidden={activeTab !== 'console'}
+        hidden={selectedTab !== 'console'}
       >
         {logs.length === 0 ? (
           <p>{t(language, 'output.emptyConsole')}</p>
@@ -168,7 +165,7 @@ export function OutputPanel({
         role="tabpanel"
         aria-labelledby="output-tab-errors"
         aria-label={labels.errors}
-        hidden={activeTab !== 'errors'}
+        hidden={selectedTab !== 'errors'}
       >
         {diagnostics.length === 0 ? (
           <p>{t(language, 'output.emptyErrors')}</p>
@@ -192,7 +189,7 @@ export function OutputPanel({
         role="tabpanel"
         aria-labelledby="output-tab-result"
         aria-label={labels.result}
-        hidden={activeTab !== 'result'}
+        hidden={selectedTab !== 'result'}
       >
         {result === null ? (
           <p>{t(language, 'output.emptyResult')}</p>
