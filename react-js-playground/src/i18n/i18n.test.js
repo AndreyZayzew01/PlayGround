@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { detectLanguage, t } from './i18n.js'
 
 describe('i18n', () => {
+  it('localizes header, settings, and future React workspace labels', () => {
+    expect(t('ru', 'toolbar.workspaceMode')).toBe('Режим рабочей области')
+    expect(t('en', 'toolbar.workspaceMode')).toBe('Workspace mode')
+    expect(t('ru', 'mode.web')).toBe('Веб')
+    expect(t('en', 'mode.javascript')).toBe('JS')
+    expect(t('ru', 'mode.react')).toBe('React')
+    expect(t('en', 'toolbar.settings')).toBe('Settings')
+    expect(t('ru', 'settings.title')).toBe('Настройки')
+    expect(t('en', 'files.title')).toBe('Files')
+    expect(t('ru', 'files.addFile')).toBe('Добавить файл')
+    expect(t('en', 'reactError.missingImport')).toBe('Import not found')
+    expect(t('ru', 'reactError.runner')).toBe('Не удалось запустить React-проект')
+    expect(t('en', 'runner.loading')).toBe('Loading React compiler…')
+    expect(t('ru', 'runner.ready')).toBe('React-проект готов к запуску')
+  })
+
   it('localizes workspace mode controls', () => {
     expect(t('ru', 'toolbar.javascriptMode')).toBe('Только JS')
     expect(t('ru', 'toolbar.webMode')).toBe('HTML + CSS + JS')

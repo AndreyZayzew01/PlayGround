@@ -177,7 +177,7 @@ describe('App orchestration', () => {
     })
     const view = render(<App />)
 
-    await user.click(screen.getByRole('button', { name: 'JS only' }))
+    await user.click(screen.getByRole('radio', { name: 'JS' }))
 
     expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
     expect(screen.queryByLabelText('HTML code editor')).not.toBeInTheDocument()
@@ -189,7 +189,7 @@ describe('App orchestration', () => {
       .toBeVisible()
     expect(screen.getByRole('tabpanel', { name: 'Console' })).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
+    await user.click(screen.getByRole('radio', { name: 'Web' }))
 
     expect(editorView('html').state.doc.toString()).toBe('<main>Saved HTML</main>')
     expect(editorView('css').state.doc.toString()).toBe('main { color: red; }')
@@ -205,8 +205,8 @@ describe('App orchestration', () => {
     seedProject({ workspaceMode: 'javascript', activeEditor: 'javascript' })
     render(<App />)
 
-    expect(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
-      .toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'JS' }))
+      .toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
     expect(screen.queryByLabelText('HTML code editor')).not.toBeInTheDocument()
   })
@@ -238,10 +238,11 @@ describe('App orchestration', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<App />)
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Reset' }))
 
-    expect(screen.getByRole('button', { name: 'HTML + CSS + JS' }))
-      .toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'JS' }))
+      .toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText('JAVASCRIPT code editor')).toBeInTheDocument()
   })
 
@@ -1004,6 +1005,7 @@ describe('App orchestration', () => {
     })
     render(<App />)
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByRole('checkbox', { name: 'Auto-format' })).toBeChecked()
     replaceEditor('javascript', 'const x={a:1}')
     const javascriptEditor = screen.getByLabelText('JAVASCRIPT code editor')
@@ -1025,6 +1027,7 @@ describe('App orchestration', () => {
     seedProject({ autoFormat: false })
     render(<App />)
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByRole('checkbox', { name: 'Auto-format' }))
       .not.toBeChecked()
     replaceEditor('javascript', source)
@@ -1178,6 +1181,7 @@ describe('App orchestration', () => {
       .getByRole('button', { name: 'Format' })
 
     await user.click(formatButton)
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Reset' }))
     await act(async () => {
       pending.resolve('<main>stale formatted source</main>\n')
@@ -1195,12 +1199,14 @@ describe('App orchestration', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<App />)
 
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.selectOptions(
       screen.getByLabelText(t('ru', 'toolbar.language')),
       'en',
     )
     await user.click(screen.getByRole('button', { name: 'Reset' }))
 
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
     expect(screen.getByLabelText('Language')).toHaveValue('en')
     expect(editorView('html').state.doc.toString()).toContain('Hello, Playground!')
     expect(window.confirm).toHaveBeenCalledWith(t('en', 'confirm.reset'))

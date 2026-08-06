@@ -5,7 +5,7 @@ import { t } from '../i18n/i18n.js'
 import { Toolbar } from './Toolbar.jsx'
 
 describe('Toolbar', () => {
-  it('routes run, formatting, reset, language, autorun, and auto-format controls', async () => {
+  it('keeps modes, formatting, settings, and run in the header', async () => {
     const user = userEvent.setup()
     const onRun = vi.fn()
     const onFormatAll = vi.fn()
@@ -32,12 +32,17 @@ describe('Toolbar', () => {
     )
 
     expect(screen.getByText(t('ru', 'toolbar.saved'))).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: t('ru', 'mode.web') }))
+      .toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: t('ru', 'mode.react') }))
+      .toHaveAttribute('aria-checked', 'false')
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.run') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.formatAll') }))
-    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.reset') }))
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.selectOptions(screen.getByLabelText(t('ru', 'toolbar.language')), 'en')
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoRun')))
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoFormat')))
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.reset') }))
 
     expect(onRun).toHaveBeenCalledOnce()
     expect(onFormatAll).toHaveBeenCalledOnce()
@@ -69,7 +74,7 @@ describe('Toolbar', () => {
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
   })
 
-  it('switches between web and JavaScript-only modes', async () => {
+  it('routes selected workspace modes through the controlled callback', async () => {
     const user = userEvent.setup()
     const onWorkspaceModeChange = vi.fn()
     const commonProps = {
@@ -89,8 +94,8 @@ describe('Toolbar', () => {
       <Toolbar {...commonProps} workspaceMode="web" />,
     )
 
-    const jsOnly = screen.getByRole('button', { name: 'Только JS' })
-    expect(jsOnly).toHaveAttribute('aria-pressed', 'false')
+    const jsOnly = screen.getByRole('radio', { name: t('ru', 'mode.javascript') })
+    expect(jsOnly).toHaveAttribute('aria-checked', 'false')
     await user.click(jsOnly)
     expect(onWorkspaceModeChange).toHaveBeenCalledWith('javascript')
 
@@ -98,8 +103,8 @@ describe('Toolbar', () => {
       <Toolbar {...commonProps} workspaceMode="javascript" />,
     )
 
-    const webMode = screen.getByRole('button', { name: 'HTML + CSS + JS' })
-    expect(webMode).toHaveAttribute('aria-pressed', 'true')
+    expect(jsOnly).toHaveAttribute('aria-checked', 'true')
+    const webMode = screen.getByRole('radio', { name: t('ru', 'mode.web') })
     await user.click(webMode)
     expect(onWorkspaceModeChange).toHaveBeenLastCalledWith('web')
   })

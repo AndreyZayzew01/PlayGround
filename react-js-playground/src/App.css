@@ -162,11 +162,68 @@
   transform: translateY(1px);
 }
 
-.app-toolbar button:last-child {
+.app-toolbar__run {
   border-color: rgba(129, 140, 248, 0.66);
   color: #ffffff;
   background: linear-gradient(135deg, var(--accent-strong), #4f46e5);
   box-shadow: 0 8px 22px rgba(79, 70, 229, 0.28);
+}
+
+.mode-switcher {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-small);
+  background: var(--surface-input);
+}
+
+.app-toolbar .mode-switcher__option {
+  min-height: 30px;
+  padding: 5px 10px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.app-toolbar .mode-switcher__option[aria-checked="true"] {
+  border-color: rgba(129, 140, 248, 0.56);
+  color: #ffffff;
+  background: var(--accent-strong);
+}
+
+.app-toolbar .mode-switcher__option:focus-visible,
+.settings-popover__trigger:focus-visible,
+.settings-popover__panel :focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+
+.settings-popover {
+  position: relative;
+}
+
+.settings-popover__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  width: min(300px, calc(100vw - 24px));
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-medium);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.settings-popover__panel h2 {
+  margin: 0 0 2px;
+  font-size: 0.95rem;
+}
+
+.settings-popover__panel label {
+  justify-content: space-between;
 }
 
 .app-main {
