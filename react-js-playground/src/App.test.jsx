@@ -307,7 +307,7 @@ describe('App orchestration', () => {
     expect(setItem).toHaveBeenCalledOnce()
     const saved = JSON.parse(setItem.mock.calls[0][1])
     expect(saved).toMatchObject({
-      version: 1,
+      version: 2,
       css: 'body { color: purple; }',
       language: 'en',
     })

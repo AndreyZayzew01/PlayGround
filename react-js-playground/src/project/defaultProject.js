@@ -7,7 +7,7 @@ import { WORKSPACE_MODE_WEB } from './workspaceMode.js'
 export function createDefaultProject(language) {
   const isRussian = language === 'ru'
   return {
-    version: 1,
+    version: 2,
     html: isRussian
       ? '<main class="welcome">\n  <h1>Привет, Playground!</h1>\n  <button id="hello">Нажми меня</button>\n</main>'
       : '<main class="welcome">\n  <h1>Hello, Playground!</h1>\n  <button id="hello">Click me</button>\n</main>',
@@ -23,5 +23,6 @@ export function createDefaultProject(language) {
     splitRatio: 55,
     editorWidths: [...DEFAULT_EDITOR_WIDTHS],
     previewWidth: DEFAULT_PREVIEW_WIDTH,
+    reactProject: null,
   }
 }

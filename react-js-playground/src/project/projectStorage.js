@@ -6,6 +6,7 @@ import {
   normalizeWidths,
 } from '../layout/panelWidths.js'
 import { normalizeWorkspaceMode } from './workspaceMode.js'
+import { normalizeReactProject } from '../reactProject/reactProjectModel.js'
 
 export const STORAGE_KEY = 'html-css-js-playground:v1'
 export const MIN_SPLIT_RATIO = 30
@@ -16,7 +17,7 @@ export function normalizeSplitRatio(value) {
 }
 
 const isProject = (value) =>
-  value?.version === 1 &&
+  (value?.version === 1 || value?.version === 2) &&
   typeof value.html === 'string' &&
   typeof value.css === 'string' &&
   typeof value.javascript === 'string' &&
@@ -33,9 +34,13 @@ export function loadProject(storage, browserLanguage) {
   try {
     const saved = JSON.parse(raw)
     if (isProject(saved)) {
+      const reactResult = saved.reactProject == null
+        ? { project: null, recovered: false }
+        : normalizeReactProject(saved.reactProject)
       return {
         project: {
           ...saved,
+          version: 2,
           autoFormat: saved.autoFormat === true,
           workspaceMode: normalizeWorkspaceMode(saved.workspaceMode),
           splitRatio: normalizeSplitRatio(saved.splitRatio),
@@ -44,8 +49,9 @@ export function loadProject(storage, browserLanguage) {
             DEFAULT_EDITOR_WIDTHS,
           ),
           previewWidth: normalizePreviewWidth(saved.previewWidth),
+          reactProject: reactResult.project,
         },
-        recovered: false,
+        recovered: reactResult.recovered,
       }
     }
     storage.removeItem(STORAGE_KEY)
