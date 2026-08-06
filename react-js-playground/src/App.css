@@ -755,6 +755,7 @@
 }
 
 .preview-pane,
+.react-preview-pane,
 .output-panel {
   min-width: 0;
   min-height: 0;
@@ -765,7 +766,8 @@
   box-shadow: var(--shadow-panel);
 }
 
-.preview-pane {
+.preview-pane,
+.react-preview-pane {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
