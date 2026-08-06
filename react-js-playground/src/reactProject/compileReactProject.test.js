@@ -176,6 +176,60 @@ export default dependency`,
     })
   })
 
+  it.each([
+    ["(0, require)('react/jsx-runtime')", 'indirect require'],
+    ["require.call(null, 'react/jsx-runtime')", 'require.call'],
+    ["require.apply(null, ['react/jsx-runtime'])", 'require.apply'],
+  ])('rejects unsupported global require usage: %s', async (expression) => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `export default ${expression}`,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedRequire',
+          source: 'src/main.jsx',
+          message: 'Require usage is not supported',
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
+  it('resolves a statically concatenated require through the user allowlist', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': "export default require('react' + '/jsx-runtime')",
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedPackage',
+          source: 'src/main.jsx',
+          variables: { package: 'react/jsx-runtime' },
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
+  it('does not inspect or mark a locally shadowed require as internal', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `export default function load(require) {
+  return require('react/jsx-runtime')
+}`,
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.modules['src/main.jsx'].dependencies).not.toHaveProperty(
+      'react/jsx-runtime',
+    )
+    expect(result.modules['src/main.jsx'].internalDependencies).toEqual([])
+  })
+
   it('does not mark JSX runtime text inside an ordinary string as internal', async () => {
     const result = await compileReactProject(project({
       'src/main.jsx': `export default "require('react/jsx-runtime')"`,

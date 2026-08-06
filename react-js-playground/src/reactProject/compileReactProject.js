@@ -11,6 +11,7 @@ const errorMessage = (code) => ({
   'react.transform': 'JavaScript or JSX could not be transformed',
   'react.unsupportedExtension': 'File extension is not supported',
   'react.unsupportedPackage': 'Package is not supported',
+  'react.unsupportedRequire': 'Require usage is not supported',
 }[code] ?? 'React project compilation failed')
 
 const withMessage = (diagnostic) => ({
@@ -86,25 +87,81 @@ function sourceDependency(node) {
 
 function staticRequireDependency(node) {
   if (node?.type === 'StringLiteral') return sourceDependency(node)
-  if (
-    node?.type !== 'TemplateLiteral' ||
-    node.expressions.length > 0 ||
-    node.quasis.length !== 1
-  ) {
-    return null
+  if (node?.type === 'TemplateLiteral') {
+    if (node.expressions.length > 0 || node.quasis.length !== 1) return null
+
+    return {
+      specifier: node.quasis[0].value.cooked ?? node.quasis[0].value.raw,
+      line: node.loc.start.line,
+      column: node.loc.start.column + 2,
+      from: node.start + 1,
+      to: node.end - 1,
+    }
   }
 
+  const specifier = staticStringValue(node)
+  if (specifier === null) return null
   return {
-    specifier: node.quasis[0].value.cooked ?? node.quasis[0].value.raw,
+    specifier,
     line: node.loc.start.line,
-    column: node.loc.start.column + 2,
-    from: node.start + 1,
-    to: node.end - 1,
+    column: node.loc.start.column + 1,
+    from: node.start,
+    to: node.end,
   }
+}
+
+function staticStringValue(node) {
+  if (node?.type === 'StringLiteral') return node.value
+  if (
+    node?.type === 'TemplateLiteral' &&
+    node.expressions.length === 0 &&
+    node.quasis.length === 1
+  ) {
+    return node.quasis[0].value.cooked ?? node.quasis[0].value.raw
+  }
+  if (node?.type !== 'BinaryExpression' || node.operator !== '+') return null
+
+  const left = staticStringValue(node.left)
+  const right = staticStringValue(node.right)
+  return left === null || right === null ? null : left + right
+}
+
+function unsupportedRequireDiagnostic(id, node) {
+  return withMessage({
+    code: 'react.unsupportedRequire',
+    source: id,
+    line: node.loc.start.line,
+    column: node.loc.start.column + 1,
+    from: node.start,
+    to: node.end,
+  })
+}
+
+function inspectRequireReferences(dependencies, diagnostics, id) {
+  return () => ({
+    visitor: {
+      ReferencedIdentifier(path) {
+        const node = path.node
+        if (node.name !== 'require' || path.scope.getBinding('require')) return
+
+        const call = path.parentPath?.node
+        if (isRequireCall(call) && call.callee === node) {
+          const dependency = staticRequireDependency(call.arguments?.[0])
+          if (dependency) dependencies.push(dependency)
+          else diagnostics.push(unsupportedRequireDiagnostic(id, call))
+          return
+        }
+
+        diagnostics.push(unsupportedRequireDiagnostic(id, node))
+      },
+    },
+  })
 }
 
 function inspectJavaScript(compiler, id, source) {
   let ast
+  const dependencies = []
+  const diagnostics = []
   try {
     ast = compiler.transform(source, {
       ast: true,
@@ -114,6 +171,7 @@ function inspectJavaScript(compiler, id, source) {
         sourceType: 'module',
         plugins: ['jsx'],
       },
+      plugins: [inspectRequireReferences(dependencies, diagnostics, id)],
     }).ast
   } catch (error) {
     return {
@@ -122,8 +180,6 @@ function inspectJavaScript(compiler, id, source) {
     }
   }
 
-  const dependencies = []
-  const diagnostics = []
   const seen = new Set()
 
   function walk(value) {
@@ -153,10 +209,6 @@ function inspectJavaScript(compiler, id, source) {
         to: value.end,
       }))
     }
-
-    const requireDependency = isRequireCall(value) &&
-      staticRequireDependency(value.arguments?.[0])
-    if (requireDependency) dependencies.push(requireDependency)
 
     for (const child of Object.values(value)) {
       if (Array.isArray(child)) child.forEach(walk)
@@ -341,23 +393,30 @@ function compileModule(compiler, id, source) {
   })
 }
 
-function staticRequires(ast) {
+function staticRequires(compiler, code) {
   const specifiers = new Set()
-  const seen = new Set()
-
-  function walk(value) {
-    if (!value || typeof value !== 'object' || seen.has(value)) return
-    seen.add(value)
-    if (isRequireCall(value) && value.arguments?.[0]?.type === 'StringLiteral') {
-      specifiers.add(value.arguments[0].value)
-    }
-    for (const child of Object.values(value)) {
-      if (Array.isArray(child)) child.forEach(walk)
-      else walk(child)
-    }
-  }
-
-  walk(ast)
+  compiler.transform(code, {
+    ast: false,
+    code: false,
+    parserOpts: { sourceType: 'script' },
+    plugins: [() => ({
+      visitor: {
+        ReferencedIdentifier(path) {
+          const node = path.node
+          const call = path.parentPath?.node
+          if (
+            node.name === 'require' &&
+            !path.scope.getBinding('require') &&
+            isRequireCall(call) &&
+            call.callee === node &&
+            call.arguments?.[0]?.type === 'StringLiteral'
+          ) {
+            specifiers.add(call.arguments[0].value)
+          }
+        },
+      },
+    })],
+  })
   return specifiers
 }
 
@@ -401,7 +460,7 @@ export async function compileReactProject(reactProject) {
     const dependencies = dependencyMap(id, files, inspections.get(id))
     const internalDependencies = []
 
-    if (staticRequires(transformed.ast).has('react/jsx-runtime')) {
+    if (staticRequires(compiler, code).has('react/jsx-runtime')) {
       dependencies['react/jsx-runtime'] = 'react/jsx-runtime'
       internalDependencies.push('react/jsx-runtime')
     }
