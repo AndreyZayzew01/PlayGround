@@ -2,6 +2,8 @@ import { REACT_ENTRY_PATH } from './defaultReactProject.js'
 import { buildDependencyGraph, resolveModuleSpecifier } from './moduleResolver.js'
 import { reactCompilerLoader } from './reactCompilerLoader.js'
 
+const INTERNAL_RUNTIME_PACKAGES = new Set(['react/jsx-runtime'])
+
 const errorMessage = (code) => ({
   'react.circularCss': 'Circular CSS import',
   'react.dynamicImport': 'Dynamic import is not supported',
@@ -420,6 +422,20 @@ function staticRequires(compiler, code) {
   return specifiers
 }
 
+function transformedRequireDiagnostic(id, specifier, files) {
+  const resolution = resolveModuleSpecifier({ importer: id, specifier, files })
+  if (!resolution.ok) {
+    const { ok: _ok, ...details } = resolution
+    return withMessage({ ...details, source: id })
+  }
+
+  return withMessage({
+    code: 'react.unsupportedRequire',
+    source: id,
+    variables: { specifier },
+  })
+}
+
 export async function compileReactProject(reactProject) {
   const files = reactProject?.files ?? {}
   const entry = reactProject?.entryPath ?? REACT_ENTRY_PATH
@@ -460,9 +476,17 @@ export async function compileReactProject(reactProject) {
     const dependencies = dependencyMap(id, files, inspections.get(id))
     const internalDependencies = []
 
-    if (staticRequires(compiler, code).has('react/jsx-runtime')) {
-      dependencies['react/jsx-runtime'] = 'react/jsx-runtime'
-      internalDependencies.push('react/jsx-runtime')
+    for (const specifier of staticRequires(compiler, code)) {
+      if (Object.hasOwn(dependencies, specifier)) continue
+      if (!INTERNAL_RUNTIME_PACKAGES.has(specifier)) {
+        return {
+          ok: false,
+          diagnostics: [transformedRequireDiagnostic(id, specifier, files)],
+        }
+      }
+
+      dependencies[specifier] = specifier
+      internalDependencies.push(specifier)
     }
 
     modules[id] = { code, dependencies, internalDependencies }

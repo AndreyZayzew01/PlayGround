@@ -77,6 +77,41 @@ export default function App() {
     ])
   })
 
+  it('rejects a compiler-generated runtime from a third-party JSX import source', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `/** @jsxImportSource preact */
+export default <h1>Hello</h1>`,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedPackage',
+          source: 'src/main.jsx',
+          message: 'Package is not supported',
+          variables: { package: 'preact/jsx-runtime' },
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
+  it('allows the compiler-generated runtime from an explicit React JSX import source', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `/** @jsxImportSource react */
+export default <h1>Hello</h1>`,
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.modules['src/main.jsx'].dependencies).toMatchObject({
+      'react/jsx-runtime': 'react/jsx-runtime',
+    })
+    expect(result.modules['src/main.jsx'].internalDependencies).toEqual([
+      'react/jsx-runtime',
+    ])
+  })
+
   it('rejects a user-authored import of the private JSX runtime', async () => {
     const result = await compileReactProject(project({
       'src/main.jsx': "import { jsx } from 'react/jsx-runtime'\nexport default jsx('p', {})",
