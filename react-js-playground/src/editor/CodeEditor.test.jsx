@@ -123,6 +123,107 @@ describe('CodeEditor', () => {
     expect(onBlur).toHaveBeenCalledWith('javascript')
   })
 
+  it('routes parser diagnostics through the virtual source ID', async () => {
+    const onDiagnosticsChange = vi.fn()
+    render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        sourceId="src/App.jsx"
+        ariaLabel="src/App.jsx code editor"
+        value="const ="
+        onDiagnosticsChange={onDiagnosticsChange}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(onDiagnosticsChange).toHaveBeenCalledWith(
+        'src/App.jsx',
+        expect.arrayContaining([
+          expect.objectContaining({ source: 'src/App.jsx' }),
+        ]),
+      )
+    })
+  })
+
+  it('routes blur and format callbacks through the virtual source ID', () => {
+    const onBlur = vi.fn()
+    const onFormat = vi.fn()
+    const { container } = render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        sourceId="src/App.jsx"
+        ariaLabel="src/App.jsx code editor"
+        onBlur={onBlur}
+        onFormat={onFormat}
+      />,
+    )
+    const editor = container.querySelector('[contenteditable="true"]')
+
+    fireEvent.blur(editor)
+    fireEvent.keyDown(editor, {
+      key: 'F',
+      code: 'KeyF',
+      keyCode: 70,
+      ctrlKey: true,
+      shiftKey: true,
+    })
+
+    expect(onBlur).toHaveBeenCalledWith('src/App.jsx')
+    expect(onFormat).toHaveBeenCalledWith('src/App.jsx')
+  })
+
+  it('uses the supplied label and reveals diagnostics from the virtual source ID', async () => {
+    const { rerender } = render(
+      <CodeEditor
+        {...props}
+        language="css"
+        sourceId="src/App.jsx"
+        ariaLabel="src/App.jsx code editor"
+        value=".app {}"
+      />,
+    )
+
+    const editor = screen.getByLabelText('src/App.jsx code editor')
+    rerender(
+      <CodeEditor
+        {...props}
+        language="css"
+        sourceId="src/App.jsx"
+        ariaLabel="src/App.jsx code editor"
+        value=".app {}"
+        reveal={{ source: 'src/App.jsx', from: 1, to: 4 }}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(editor).toHaveFocus()
+    })
+  })
+
+  it('filters lint diagnostics by the virtual source ID', async () => {
+    render(
+      <CodeEditor
+        {...props}
+        language="javascript"
+        sourceId="src/App.jsx"
+        value="const value = 1"
+        diagnostics={[{
+          source: 'src/App.jsx',
+          severity: 'error',
+          message: 'Example error',
+          from: 0,
+          to: 5,
+        }]}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(document.querySelector('.cm-lint-marker')).toBeInTheDocument()
+    })
+  })
+
   it('reports parser diagnostics with positioned source information', async () => {
     const onDiagnosticsChange = vi.fn()
     render(

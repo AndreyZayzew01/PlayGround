@@ -12,6 +12,8 @@ const noop = () => {}
 
 export function CodeEditor({
   language,
+  sourceId = language,
+  ariaLabel = `${language.toUpperCase()} code editor`,
   interfaceLanguage,
   value,
   onChange,
@@ -25,7 +27,7 @@ export function CodeEditor({
   const containerRef = useRef(null)
   const viewRef = useRef(null)
   const externalUpdateRef = useRef(false)
-  const initialSettingsRef = useRef({ language, value })
+  const initialSettingsRef = useRef({ language, sourceId, ariaLabel, value })
   const callbacksRef = useRef({
     onChange,
     onDiagnosticsChange,
@@ -57,16 +59,27 @@ export function CodeEditor({
   ])
 
   useEffect(() => {
-    const { language: initialLanguage, value: initialValue } = initialSettingsRef.current
+    const {
+      language: initialLanguage,
+      sourceId: initialSourceId,
+      ariaLabel: initialAriaLabel,
+      value: initialValue,
+    } = initialSettingsRef.current
     const state = EditorState.create({
       doc: initialValue,
-      extensions: editorExtensions(initialLanguage, callbacksRef, externalUpdateRef),
+      extensions: editorExtensions(
+        initialLanguage,
+        callbacksRef,
+        externalUpdateRef,
+        initialSourceId,
+        initialAriaLabel,
+      ),
     })
     const view = new EditorView({ state, parent: containerRef.current })
     viewRef.current = view
     callbacksRef.current.onDiagnosticsChange(
-      initialLanguage,
-      collectSyntaxDiagnostics(state, initialLanguage),
+      initialSourceId,
+      collectSyntaxDiagnostics(state, initialSourceId),
     )
 
     return () => {
@@ -90,7 +103,7 @@ export function CodeEditor({
 
   useEffect(() => {
     const view = viewRef.current
-    if (!view || reveal?.source !== language || !isValidDiagnosticRange(reveal, view.state.doc.length)) {
+    if (!view || reveal?.source !== sourceId || !isValidDiagnosticRange(reveal, view.state.doc.length)) {
       return
     }
 
@@ -99,7 +112,7 @@ export function CodeEditor({
       effects: EditorView.scrollIntoView(reveal.from, { y: 'center' }),
     })
     view.focus()
-  }, [language, reveal])
+  }, [reveal, sourceId])
 
   return <div ref={containerRef} />
 }

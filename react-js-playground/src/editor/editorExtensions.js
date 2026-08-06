@@ -11,11 +11,25 @@ import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { normalizeDiagnostic } from '../diagnostics/diagnostics.js'
 import { javascriptMemberCompletionSource } from './javascriptCompletions.js'
+import { reactCompletionSource } from './reactCompletions.js'
 
 const languageExtensions = {
   html: html(),
   css: css(),
   javascript: javascript(),
+  jsx: javascript({ jsx: true }),
+}
+
+function jsxCompletionSource(context) {
+  const memberCompletion = javascriptMemberCompletionSource(context)
+  const reactCompletion = reactCompletionSource(context)
+
+  if (!memberCompletion) return reactCompletion
+
+  return {
+    ...memberCompletion,
+    options: [...memberCompletion.options, ...reactCompletion.options],
+  }
 }
 
 const completionExtensions = {
@@ -23,6 +37,9 @@ const completionExtensions = {
   css: [],
   javascript: javascriptLanguage.data.of({
     autocomplete: javascriptMemberCompletionSource,
+  }),
+  jsx: javascriptLanguage.data.of({
+    autocomplete: jsxCompletionSource,
   }),
 }
 
@@ -86,7 +103,13 @@ function lintDiagnostics(state, language, diagnostics, interfaceLanguage) {
   })
 }
 
-export function editorExtensions(language, callbacksRef, externalUpdateRef) {
+export function editorExtensions(
+  language,
+  callbacksRef,
+  externalUpdateRef,
+  sourceId = language,
+  ariaLabel = `${language.toUpperCase()} code editor`,
+) {
   return [
     basicSetup,
     languageExtensions[language],
@@ -95,13 +118,13 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     EditorState.tabSize.of(2),
     EditorView.domEventHandlers({
       blur: () => {
-        callbacksRef.current.onBlur(language)
+        callbacksRef.current.onBlur(sourceId)
       },
     }),
     lintGutter(),
     linter((view) => lintDiagnostics(
       view.state,
-      language,
+      sourceId,
       callbacksRef.current.diagnostics,
       callbacksRef.current.interfaceLanguage,
     ), {
@@ -112,8 +135,8 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return
 
-      const diagnostics = collectSyntaxDiagnostics(update.state, language)
-      callbacksRef.current.onDiagnosticsChange(language, diagnostics)
+      const diagnostics = collectSyntaxDiagnostics(update.state, sourceId)
+      callbacksRef.current.onDiagnosticsChange(sourceId, diagnostics)
       if (!externalUpdateRef.current) {
         callbacksRef.current.onChange(update.state.doc.toString())
       }
@@ -129,7 +152,7 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
       {
         key: 'Mod-Shift-f',
         run: () => {
-          callbacksRef.current.onFormat(language)
+          callbacksRef.current.onFormat(sourceId)
           return true
         },
       },
@@ -141,6 +164,6 @@ export function editorExtensions(language, callbacksRef, externalUpdateRef) {
         },
       },
     ])),
-    EditorView.contentAttributes.of({ 'aria-label': `${language.toUpperCase()} code editor` }),
+    EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
   ]
 }

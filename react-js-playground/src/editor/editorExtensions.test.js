@@ -1,9 +1,13 @@
 import { CompletionContext } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
-import { editorExtensions, isValidDiagnosticRange } from './editorExtensions.js'
+import {
+  collectSyntaxDiagnostics,
+  editorExtensions,
+  isValidDiagnosticRange,
+} from './editorExtensions.js'
 
-function completionLabels(source) {
+function editorState(language, source) {
   const callbacksRef = {
     current: {
       diagnostics: [],
@@ -15,14 +19,22 @@ function completionLabels(source) {
       onRun: vi.fn(),
     },
   }
-  const state = EditorState.create({
+  const extensions = editorExtensions(
+    language,
+    callbacksRef,
+    { current: false },
+  )
+
+  expect(extensions).not.toContain(undefined)
+
+  return EditorState.create({
     doc: source,
-    extensions: editorExtensions(
-      'javascript',
-      callbacksRef,
-      { current: false },
-    ),
+    extensions,
   })
+}
+
+function completionLabels(language, source) {
+  const state = editorState(language, source)
   const context = new CompletionContext(state, state.doc.length, true)
 
   return Promise.all(
@@ -34,8 +46,19 @@ function completionLabels(source) {
 
 describe('editorExtensions', () => {
   it('wires JavaScript member completions into the editor language data', async () => {
-    await expect(completionLabels('const array = []\narray.leng'))
+    await expect(completionLabels('javascript', 'const array = []\narray.leng'))
       .resolves.toContain('length')
+  })
+
+  it('parses JSX documents without syntax diagnostics', () => {
+    const state = editorState('jsx', 'export default () => <main />')
+
+    expect(collectSyntaxDiagnostics(state, 'src/App.jsx')).toEqual([])
+  })
+
+  it('combines React and JavaScript member completions for JSX', async () => {
+    await expect(completionLabels('jsx', 'const array = []\narray.leng'))
+      .resolves.toEqual(expect.arrayContaining(['length', 'useState']))
   })
 })
 
