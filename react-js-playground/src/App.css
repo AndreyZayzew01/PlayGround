@@ -333,6 +333,272 @@
   display: none;
 }
 
+.react-file-explorer {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  min-width: 180px;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-medium);
+  color: var(--text-secondary);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+.react-file-explorer__header {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-panel-raised);
+}
+
+.react-file-explorer__header h2 {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 0.76rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.react-file-explorer__actions,
+.react-file-explorer__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.react-file-explorer button,
+.react-file-explorer input,
+.react-editor-tabs button {
+  min-height: 30px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: var(--surface-input);
+  font: inherit;
+}
+
+.react-file-explorer button,
+.react-editor-tabs button {
+  padding: 4px 7px;
+  cursor: pointer;
+}
+
+.react-file-explorer button:hover,
+.react-file-explorer button:focus-visible,
+.react-editor-tabs button:hover,
+.react-editor-tabs button:focus-visible {
+  border-color: var(--border-strong);
+  color: var(--text-main);
+  outline: none;
+}
+
+.react-file-explorer__form {
+  padding: 8px 10px 0;
+}
+
+.react-file-explorer__form input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+}
+
+.react-file-explorer__form input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid rgba(129, 140, 248, 0.24);
+  outline-offset: 1px;
+}
+
+.react-file-explorer__error {
+  margin: 8px 10px 0;
+  padding: 7px 8px;
+  border-left: 3px solid var(--error);
+  border-radius: 4px;
+  color: #ffd4da;
+  background: rgba(255, 123, 139, 0.07);
+  font-size: 0.75rem;
+}
+
+.react-file-explorer__tree {
+  min-height: 0;
+  padding: 7px;
+  overflow: auto;
+}
+
+.react-file-explorer__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 7px 4px calc(7px + var(--tree-indent));
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.react-file-explorer__item:hover {
+  color: var(--text-main);
+  background: var(--surface-hover);
+}
+
+.react-file-explorer__item[aria-selected="true"] {
+  border-color: rgba(129, 140, 248, 0.34);
+  color: #ffffff;
+  background: var(--accent-soft);
+}
+
+.react-file-explorer__item:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid rgba(129, 140, 248, 0.22);
+  outline-offset: -2px;
+}
+
+.react-file-explorer__name {
+  overflow: hidden;
+  font: 0.78rem/1.2 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.react-file-explorer__icon {
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  color: var(--text-muted);
+}
+
+.react-file-explorer__icon--folder {
+  margin-top: 2px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
+.react-file-explorer__icon--folder::before {
+  position: absolute;
+  bottom: 100%;
+  left: 1px;
+  width: 6px;
+  height: 3px;
+  border: 1px solid currentColor;
+  border-bottom: 0;
+  border-radius: 2px 2px 0 0;
+  content: '';
+}
+
+.react-file-explorer__icon--file {
+  width: 11px;
+  height: 14px;
+  margin-left: 2px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
+.react-file-explorer__icon--file::before {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 4px;
+  height: 4px;
+  border-bottom: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+  background: var(--surface-panel);
+  content: '';
+}
+
+.react-file-explorer__empty,
+.react-editor-tabs__empty {
+  display: grid;
+  min-height: 72px;
+  margin: 0;
+  padding: 12px;
+  place-items: center;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.react-editor-tabs {
+  display: flex;
+  min-width: 0;
+  min-height: 38px;
+  gap: 2px;
+  padding: 5px 7px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-panel-raised);
+}
+
+.react-editor-tabs__item {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: 0 0 auto;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px 7px 0 0;
+}
+
+.react-editor-tabs__item:has(.react-editor-tabs__tab[aria-selected="true"]) {
+  border-color: var(--border-subtle);
+  border-bottom-color: var(--surface-panel);
+  background: var(--surface-panel);
+}
+
+.react-editor-tabs .react-editor-tabs__tab,
+.react-editor-tabs .react-editor-tabs__close {
+  min-height: 31px;
+  border: 0;
+  background: transparent;
+}
+
+.react-editor-tabs__tab {
+  max-width: 180px;
+  overflow: hidden;
+  font: 0.78rem/1.2 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.react-editor-tabs__tab[aria-selected="true"] {
+  color: var(--text-main);
+}
+
+.react-editor-tabs .react-editor-tabs__close {
+  display: grid;
+  width: 30px;
+  padding: 0;
+  place-items: center;
+  color: var(--text-muted);
+}
+
+.react-editor-tabs__close-icon {
+  position: relative;
+  width: 12px;
+  height: 12px;
+}
+
+.react-editor-tabs__close-icon::before,
+.react-editor-tabs__close-icon::after {
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  width: 10px;
+  height: 1px;
+  background: currentColor;
+  content: '';
+}
+
+.react-editor-tabs__close-icon::before {
+  transform: rotate(45deg);
+}
+
+.react-editor-tabs__close-icon::after {
+  transform: rotate(-45deg);
+}
+
 .editor-grid__panel {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
