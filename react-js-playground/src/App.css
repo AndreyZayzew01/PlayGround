@@ -259,6 +259,23 @@
   min-height: 0;
 }
 
+.react-workspace__top {
+  position: relative;
+}
+
+.react-files-toggle {
+  display: none;
+}
+
+.react-files-drawer {
+  min-width: 0;
+  min-height: 0;
+}
+
+.react-files-drawer > .react-file-explorer {
+  height: 100%;
+}
+
 .react-workspace__editor {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -1148,6 +1165,67 @@
   .preview-pane__controls {
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .app-main.app-main--react {
+    grid-template-rows: minmax(1040px, auto);
+    height: auto;
+  }
+
+  .react-workspace {
+    grid-template-rows: minmax(420px, auto) minmax(540px, auto);
+    row-gap: 10px;
+    overflow: visible;
+  }
+
+  .react-workspace > .workspace-separator,
+  .react-workspace__editor-group > .vertical-resize-handle,
+  .react-workspace__output-group > .vertical-resize-handle {
+    display: none;
+  }
+
+  .react-workspace__editor-group {
+    grid-template-columns: 1fr;
+  }
+
+  .react-files-toggle {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    right: 8px;
+    display: block;
+    min-height: 44px;
+  }
+
+  .react-files-drawer {
+    position: fixed;
+    z-index: 10;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 340px);
+    padding: 10px;
+    background: var(--surface-root);
+    box-shadow: 18px 0 42px rgba(0, 0, 0, 0.4);
+  }
+
+  .react-files-drawer:not(.react-files-drawer--open) {
+    display: none;
+  }
+
+  .react-files-drawer .react-file-explorer {
+    height: 100%;
+  }
+
+  .react-file-explorer button,
+  .react-editor-tabs button {
+    min-height: 44px;
+  }
+
+  .react-workspace__output-group {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(300px, 1.2fr) minmax(220px, 0.8fr);
+    row-gap: 10px;
   }
 }
 

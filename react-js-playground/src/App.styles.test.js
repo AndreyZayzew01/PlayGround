@@ -97,6 +97,30 @@ describe('responsive visual system', () => {
     )
   })
 
+  it('turns the React Files tree into a touch-sized drawer below 900px', () => {
+    expect(mobileCss).toMatch(
+      /\.react-workspace__editor-group\s*\{[^}]*grid-template-columns:\s*1fr/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-workspace__editor-group > \.vertical-resize-handle,[\s\S]*?\{[^}]*display:\s*none/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-workspace > \.workspace-separator,[\s\S]*?\{[^}]*display:\s*none/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-files-drawer\s*\{[^}]*position:\s*fixed/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-files-drawer:not\(\.react-files-drawer--open\)\s*\{[^}]*display:\s*none/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-workspace__output-group\s*\{[^}]*grid-template-columns:\s*1fr[^}]*grid-template-rows:\s*minmax\(300px,\s*1\.2fr\)\s+minmax\(220px,\s*0\.8fr\)/,
+    )
+    expect(mobileCss).toMatch(
+      /\.react-files-toggle\s*\{[^}]*min-height:\s*44px/,
+    )
+  })
+
   it('supports visible focus and reduced motion preferences', () => {
     expect(indexCss).toContain(':focus-visible')
     expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)

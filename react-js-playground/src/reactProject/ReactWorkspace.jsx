@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { CodeEditor } from '../editor/CodeEditor.jsx'
 import { t } from '../i18n/i18n.js'
 import { HorizontalResizeHandle } from '../layout/HorizontalResizeHandle.jsx'
@@ -45,10 +46,44 @@ export function ReactWorkspace({
   onOpenDiagnostic,
   onPreviewEvent,
 }) {
+  const [isFilesOpen, setIsFilesOpen] = useState(false)
+  const drawerRef = useRef(null)
+  const filesToggleRef = useRef(null)
+  const focusEditorAfterCloseRef = useRef(false)
   const activeFile = project.activeFile
   const content = activeFile ? project.files[activeFile]?.content : null
   const editorLanguage = activeFile?.endsWith('.css') ? 'css' : 'jsx'
   const fileDiagnostics = diagnostics.filter(({ source }) => source === activeFile)
+
+  useEffect(() => {
+    if (isFilesOpen) drawerRef.current?.focus()
+  }, [isFilesOpen])
+
+  useEffect(() => {
+    if (!focusEditorAfterCloseRef.current || !activeFile) return
+    const editor = document.querySelector(
+      `[aria-label="${activeFile} code editor"]`,
+    )
+    if (!editor) return
+    focusEditorAfterCloseRef.current = false
+    editor.focus()
+  }, [activeFile])
+
+  function closeFiles({ focusToggle = false, focusEditor = false } = {}) {
+    focusEditorAfterCloseRef.current = focusEditor
+    setIsFilesOpen(false)
+    if (focusToggle) filesToggleRef.current?.focus()
+  }
+
+  function handleOpenFile(path) {
+    const result = updateFromOperation(
+      project,
+      (current) => openFile(current, path),
+      onProjectChange,
+    )
+    if (result.ok) closeFiles({ focusEditor: true })
+    return result
+  }
 
   return (
     <main
@@ -56,6 +91,16 @@ export function ReactWorkspace({
       style={{ '--react-split-ratio': `${project.splitRatio}%` }}
     >
       <div className="react-workspace__top">
+        <button
+          ref={filesToggleRef}
+          className="react-files-toggle"
+          type="button"
+          aria-expanded={isFilesOpen}
+          aria-controls="react-files-drawer"
+          onClick={() => setIsFilesOpen((open) => !open)}
+        >
+          {t(language, 'files.title')}
+        </button>
         <ResizablePanelGroup
           className="react-workspace__editor-group"
           widths={[project.explorerWidth, 100 - project.explorerWidth]}
@@ -64,17 +109,29 @@ export function ReactWorkspace({
           labels={[t(language, 'layout.resizeReactExplorerEditor')]}
           onChange={([explorerWidth]) => onProjectChange({ ...project, explorerWidth })}
         >
-          <ReactFileExplorer
-            language={language}
-            project={project}
-            selectedPath={activeFile}
-            onSelectPath={() => {}}
-            onOpenFile={(path) => updateFromOperation(project, (current) => openFile(current, path), onProjectChange)}
-            onToggleFolder={(path) => updateFromOperation(project, (current) => toggleFolder(current, path), onProjectChange)}
-            onCreateNode={(parent, name, type) => updateFromOperation(project, (current) => createNode(current, parent, name, type), onProjectChange)}
-            onRenameNode={(path, name) => updateFromOperation(project, (current) => renameNode(current, path, name), onProjectChange)}
-            onDeleteNode={(path) => updateFromOperation(project, (current) => deleteNode(current, path), onProjectChange)}
-          />
+          <div
+            ref={drawerRef}
+            id="react-files-drawer"
+            className={`react-files-drawer${isFilesOpen ? ' react-files-drawer--open' : ''}`}
+            role="dialog"
+            aria-label={t(language, 'files.title')}
+            tabIndex={-1}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') closeFiles({ focusToggle: true })
+            }}
+          >
+            <ReactFileExplorer
+              language={language}
+              project={project}
+              selectedPath={activeFile}
+              onSelectPath={() => {}}
+              onOpenFile={handleOpenFile}
+              onToggleFolder={(path) => updateFromOperation(project, (current) => toggleFolder(current, path), onProjectChange)}
+              onCreateNode={(parent, name, type) => updateFromOperation(project, (current) => createNode(current, parent, name, type), onProjectChange)}
+              onRenameNode={(path, name) => updateFromOperation(project, (current) => renameNode(current, path, name), onProjectChange)}
+              onDeleteNode={(path) => updateFromOperation(project, (current) => deleteNode(current, path), onProjectChange)}
+            />
+          </div>
           <section className="react-workspace__editor">
             <ReactEditorTabs
               language={language}

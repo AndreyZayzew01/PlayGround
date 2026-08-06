@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createDefaultReactProject } from './reactProjectModel.js'
 import { ReactWorkspace } from './ReactWorkspace.jsx'
@@ -20,6 +22,11 @@ function createProps(overrides = {}) {
     onPreviewEvent: vi.fn(),
     ...overrides,
   }
+}
+
+function DrawerHarness() {
+  const [project, setProject] = useState(createDefaultReactProject)
+  return <ReactWorkspace {...createProps({ project, onProjectChange: setProject })} />
 }
 
 describe('ReactWorkspace', () => {
@@ -90,5 +97,37 @@ describe('ReactWorkspace', () => {
     expect(onProjectChange).toHaveBeenLastCalledWith(expect.objectContaining({
       splitRatio: 58,
     }))
+  })
+
+  it('opens and closes the mobile Files drawer with managed focus', async () => {
+    const user = userEvent.setup()
+    render(<DrawerHarness />)
+    const filesButton = screen.getByRole('button', { name: 'Files' })
+
+    expect(filesButton).toHaveAttribute('aria-expanded', 'false')
+    expect(filesButton).toHaveAttribute('aria-controls', 'react-files-drawer')
+    await user.click(filesButton)
+
+    const drawer = screen.getByRole('dialog', { name: 'Files' })
+    expect(filesButton).toHaveAttribute('aria-expanded', 'true')
+    expect(drawer).toHaveFocus()
+
+    fireEvent.keyDown(drawer, { key: 'Escape' })
+    expect(filesButton).toHaveAttribute('aria-expanded', 'false')
+    expect(filesButton).toHaveFocus()
+  })
+
+  it('closes Files after opening a file and moves focus to its editor', async () => {
+    const user = userEvent.setup()
+    render(<DrawerHarness />)
+    const filesButton = screen.getByRole('button', { name: 'Files' })
+    await user.click(filesButton)
+
+    await user.click(screen.getByRole('treeitem', { name: 'App.jsx' }))
+
+    await waitFor(() => {
+      expect(filesButton).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByLabelText('src/App.jsx code editor')).toHaveFocus()
+    })
   })
 })
