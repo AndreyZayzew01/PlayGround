@@ -1,179 +1,101 @@
-# HTML/CSS/JavaScript Playground
+# JS Playground
 
-Однопроектная браузерная песочница в стиле CodePen. В ней можно одновременно
-редактировать HTML, CSS и JavaScript, запускать код и сразу видеть визуальный
-результат, сообщения Console, значение последнего выражения и диагностику.
+Browser playground with three independent workspaces: Web, JavaScript, and React.
+The interface is available in Russian and English.
 
-На широком экране открыты все три редактора. При ширине менее 900 px они
-переключаются вкладками. Интерфейс доступен на русском и английском языках.
+## Workspace modes
 
-Возможности редакторов:
+- **Web** — edit HTML, CSS, and JavaScript together. The Preview, Console,
+  Errors, and Result panels are available.
+- **JS** — focuses on one JavaScript editor and Console/Errors/Result. Preview
+  is kept running in the background so console messages continue to work.
+- **React** — edits a small virtual React project with a Files explorer, tabs,
+  Preview, Console, and Errors. React mode deliberately has no Result tab.
 
-- JavaScript-редактор подсказывает стандартные свойства известных объектов;
-- автоформатирование применяет Prettier к редактору при уходе из него и
-  включается в верхней панели;
-- `Tab` и `Shift + Tab` добавляют и убирают отступ выделенных строк.
+Switching modes does not discard Web/JS source code or React project files.
+On the first switch to React, the playground creates a starter project with
+`src/main.jsx`, `src/App.jsx`, `src/components/Counter.jsx`, and
+`src/styles.css`.
 
-## Режим «Только JavaScript»
+## React projects
 
-Кнопка «Только JS» в верхней панели скрывает HTML, CSS и визуальный
-предпросмотр. JavaScript-редактор и панель «Консоль / Ошибки / Результат»
-занимают всю ширину — это удобно для алгоритмов и задач на методы массивов.
+The React explorer supports files with the following extensions:
 
-Кнопка «HTML + CSS + JS» возвращает стандартный интерфейс. Переключение не
-удаляет код и не сбрасывает размеры панелей. Выбранный режим сохраняется после
-перезагрузки страницы.
+- `.js`
+- `.jsx`
+- `.css`
 
-## Запуск проекта
+React source may use relative imports between those files, plus the built-in
+packages `react` and `react-dom/client`. JSX is compiled locally in the
+browser. CSS imports are collected into the isolated preview.
 
-Требуется Node.js 20.19+ или 22.12+.
+The Preview uses a separate `react-runner.html` page in a sandboxed iframe. The
+runner receives compiled module data via `postMessage`; it cannot access the
+parent page DOM or its storage.
+
+On screens below 900 px, use the **Files** button to open the temporary drawer.
+Press `Escape` to close it. Selecting a file closes the drawer and moves focus
+to that file's editor.
+
+## Shortcuts and formatting
+
+- `Ctrl+Enter` or `Cmd+Enter` — run the active workspace.
+- `Ctrl+Shift+F` or `Cmd+Shift+F` — format the active editor.
+- `Tab` / `Shift+Tab` — indent or outdent selected editor lines.
+- Arrow keys, `Home`, and `End` operate the accessible mode, file, output, and
+  resize controls where applicable.
+
+**Format all** formats all Web/JS editors, or every supported React source file
+in React mode. A file that Prettier cannot parse is left unchanged.
+
+## Persistence
+
+The current project is saved to browser `localStorage` after a 300 ms debounce
+under `html-css-js-playground:v1`. The persisted model includes the selected
+mode, shared settings, Web/JS source and dimensions, and the React file tree,
+open tabs, expanded folders, active file, and React dimensions. There is no
+account sync or server-side storage.
+
+## First-version limitations
+
+React projects are intentionally limited to a local virtual file system and
+relative imports. This first version does not provide npm installation,
+arbitrary packages, a router, TypeScript, downloads, a terminal, or project
+sharing. Dynamic `import()`, imports outside the project root, unsupported
+extensions, and circular CSS imports are reported as diagnostics.
+
+Web mode removes `<script>` tags and inline event handlers from HTML before
+previewing. The sandbox reduces access to the application, but it is not a
+security boundary for untrusted production code.
+
+## Development
+
+Requires Node.js 20.19+ or 22.12+.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Vite выведет локальный адрес для разработки. Для проверки production-сборки:
+Useful commands:
 
 ```bash
+npm test
+npm run lint
 npm run build
 npm run preview
 ```
 
-Основные команды:
+## GitHub Pages
+
+Build for this repository's Pages path with:
 
 ```bash
-npm run test
-npm run lint
-npm run build
+npm run build -- --base=/PlayGround/
 ```
 
-- `npm run test` — запускает все тесты Vitest;
-- `npm run lint` — проверяет исходный код ESLint;
-- `npm run build` — создаёт production-сборку в `dist/`.
+Vite applies that base path to both the application and `react-runner.html`.
+The React preview therefore loads the runner from `/PlayGround/react-runner.html`
+when deployed at:
 
-## Как пользоваться
-
-HTML, CSS и JavaScript редактируются независимо. HTML и CSS можно оставить
-пустыми: JavaScript всё равно выполнится в пустом документе со стандартными
-стилями браузера.
-
-Пример HTML:
-
-```html
-<main class="card">
-  <h1 id="title">Привет!</h1>
-  <button id="button">Нажми меня</button>
-</main>
-```
-
-Пример CSS:
-
-```css
-.card {
-  display: grid;
-  gap: 16px;
-  place-items: center;
-  min-height: 100vh;
-  font-family: system-ui, sans-serif;
-}
-```
-
-Пример JavaScript:
-
-```js
-const button = document.querySelector('#button')
-
-button.addEventListener('click', () => {
-  document.querySelector('#title').textContent = 'Готово'
-  console.log('Кнопка нажата')
-})
-```
-
-Кнопка «Запустить» создаёт новый изолированный предпросмотр. Автозапуск включён
-по умолчанию и срабатывает через 600 мс после последнего изменения. Его можно
-отключить в верхней панели; ручной запуск продолжит работать.
-
-## Preview, Console, Ошибки и Результат
-
-- **Preview** показывает визуальную страницу. Например,
-  `document.body.textContent = 'Привет'` изменит содержимое белого окна
-  предпросмотра.
-- **Console** показывает вызовы `console.log`, `console.info`,
-  `console.warn` и `console.error` в исходном порядке. Одинаковые обычные логи
-  не объединяются.
-- **Ошибки** содержит синтаксические предупреждения и ошибки выполнения.
-  Повторяющиеся одинаковые ошибки объединяются в одну запись со счётчиком
-  `×N`. Для известных случаев показывается объяснение на выбранном языке, а
-  исходное сообщение ошибки сохраняется.
-- **Результат** показывает значение последнего JavaScript-выражения. Код
-  `2 + 3` выведет `5`.
-
-Нажатие на позиционированную ошибку открывает нужный редактор и переводит
-курсор к отмеченному диапазону.
-
-## Горячие клавиши
-
-- `Ctrl+Enter` (`Cmd+Enter` на macOS) — запустить проект;
-- `Ctrl+Shift+F` (`Cmd+Shift+F` на macOS) — отформатировать активный редактор.
-
-Кнопка «Форматировать всё» применяет Prettier ко всем трём редакторам. Если
-форматирование невозможно, исходный код не изменяется.
-
-Горизонтальный разделитель между редакторами и выводом поддерживает мышь,
-касание и клавиатуру. `ArrowUp` и `ArrowDown` изменяют соотношение высоты с
-шагом 2.
-
-## Автосохранение
-
-Проект автоматически сохраняется в `localStorage` текущего браузера через
-300 мс после изменения. Сохраняются:
-
-- HTML, CSS и JavaScript;
-- язык интерфейса;
-- состояние автозапуска;
-- состояние автоформатирования;
-- активный редактор;
-- положение горизонтального разделителя.
-
-После обновления страницы восстанавливается один последний локальный проект.
-Синхронизации между браузерами, аккаунтами и серверного хранения в первой
-версии нет. «Сбросить» требует подтверждения, возвращает стартовый пример и
-сохраняет выбранный язык интерфейса.
-
-## Изоляция и ограничения версии 1
-
-Пользовательский код выполняется в новом `iframe` с
-`sandbox="allow-scripts"` без `allow-same-origin`. Код предпросмотра не
-получает доступ к DOM приложения и его `localStorage`.
-
-Перед запуском HTML очищается:
-
-- `<script>` удаляется с предупреждением — перенесите его содержимое в
-  JavaScript-редактор;
-- inline-обработчики событий (`onclick`, `onload` и другие атрибуты `on*`)
-  удаляются с предупреждением.
-
-Распространённые циклы `for`, `while` и `do…while` получают проверку лимита
-около 2000 мс. Это защищает от типичных бесконечных циклов, но не гарантирует
-прерывание любой синхронной браузерной операции.
-
-В версии 1 не поддерживаются:
-
-- npm-импорты и установка пакетов внутри песочницы;
-- `import`/`export`;
-- JSX и компиляция React;
-- выполнение `<script>` из HTML-редактора;
-- inline-обработчики событий из HTML;
-- многофайловые и многопроектные рабочие пространства;
-- публикация проекта по ссылке.
-
-Top-level `await` поддерживается, поскольку JavaScript выполняется внутри
-асинхронной функции.
-
-## Язык интерфейса
-
-Доступны `Русский` и `English`. При первом запуске язык выбирается по
-`navigator.language`: русский для локалей `ru-*`, английский для остальных.
-Переключение обновляет подписи и объяснения ошибок без перезагрузки страницы и
-сохраняется вместе с проектом.
+<https://andreyzayzew01.github.io/PlayGround/>
