@@ -122,6 +122,30 @@ describe("virtual file-system mutations", () => {
     ).toMatchObject({ ok: true, project: { activeFile: null } });
   });
 
+  it("renames a top-level folder and remaps project paths", () => {
+    const project = cloneProject();
+    project.files.assets = { type: "folder" };
+    project.files["assets/Logo.jsx"] = {
+      type: "file",
+      content: "export default function Logo() { return null }",
+    };
+    project.activeFile = "assets/Logo.jsx";
+    project.openFiles = ["assets/Logo.jsx"];
+    project.expandedFolders = ["assets"];
+
+    const result = renameNode(project, "assets", "media");
+
+    expect(result).toMatchObject({ ok: true });
+    expect(Object.keys(result.project.files)).toContain("media");
+    expect(result.project.files["media"]).toEqual({ type: "folder" });
+    expect(result.project.files["media/Logo.jsx"]).toEqual(
+      project.files["assets/Logo.jsx"],
+    );
+    expect(result.project.activeFile).toBe("media/Logo.jsx");
+    expect(result.project.openFiles).toEqual(["media/Logo.jsx"]);
+    expect(result.project.expandedFolders).toEqual(["media"]);
+  });
+
   it("deletes a subtree and chooses the next supported active file", () => {
     const project = cloneProject();
     project.openFiles = [

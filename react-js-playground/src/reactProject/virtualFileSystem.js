@@ -110,7 +110,7 @@ export function renameNode(project, path, name) {
   if (!nameValidation.ok) return nameValidation;
 
   const parent = parentPath(path);
-  const renamedPath = `${parent}/${name}`;
+  const renamedPath = parent === null ? name : `${parent}/${name}`;
   if (renamedPath !== path && project.files[renamedPath]) {
     return { ok: false, code: "exists" };
   }
