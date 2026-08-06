@@ -68,6 +68,7 @@ export function executeReactProject({ descriptor, runtimes, targetDocument, emit
 
   function load(id) {
     if (runtimeModules.has(id)) return runtimeModules.get(id)
+    if (/\.css$/i.test(id)) return {}
     if (cache.has(id)) return cache.get(id).exports
     const record = descriptor.modules[id]
     if (!record) throw new Error(`Module not found: ${id}`)

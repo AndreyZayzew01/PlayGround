@@ -5,6 +5,8 @@ import { fileURLToPath, URL } from 'node:url'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: { cors: true },
+  preview: { cors: true },
   build: {
     rollupOptions: {
       input: {

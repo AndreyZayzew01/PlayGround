@@ -91,6 +91,26 @@ describe('executeReactProject', () => {
     }))
   })
 
+  it('treats compiled CSS imports as already-injected side effects', () => {
+    const { runtimes } = runtime()
+    const emit = vi.fn()
+    const targetDocument = document.implementation.createHTMLDocument('runner')
+    const project = descriptor({
+      modules: {
+        'src/main.jsx': {
+          code: "require('./styles.css'); module.exports = {}",
+          dependencies: { './styles.css': 'src/styles.css' },
+        },
+      },
+    })
+
+    executeReactProject({ descriptor: project, runtimes, targetDocument, emit })
+
+    expect(targetDocument.head.querySelector('style').textContent).toBe(project.css)
+    expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'runtime-error' }))
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ type: 'complete' }))
+  })
+
   it('emits a normalized error when a validated module cannot be loaded', () => {
     const { runtimes } = runtime()
     const emit = vi.fn()
