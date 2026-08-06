@@ -95,6 +95,58 @@ export default function App() {
     })
   })
 
+  it('rejects a source require of the private JSX runtime as a user dependency', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `const runtime = require('react/jsx-runtime')
+export default runtime.jsx('p', {})`,
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.unsupportedPackage',
+          source: 'src/main.jsx',
+          line: 1,
+          variables: { package: 'react/jsx-runtime' },
+        }),
+      ],
+    })
+    expect(result).not.toHaveProperty('modules')
+  })
+
+  it('does not mark JSX runtime text inside an ordinary string as internal', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': `export default "require('react/jsx-runtime')"`,
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.modules['src/main.jsx'].dependencies).not.toHaveProperty(
+      'react/jsx-runtime',
+    )
+    expect(result.modules['src/main.jsx'].internalDependencies).toEqual([])
+  })
+
+  it('returns a positioned diagnostic when the transform rejects parser-valid JSX', async () => {
+    await expect(
+      compileReactProject(project({
+        'src/main.jsx': 'export default function Icon() { return <svg:path /> }',
+      })),
+    ).resolves.toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.transform',
+          source: 'src/main.jsx',
+          line: 1,
+          column: expect.any(Number),
+          from: expect.any(Number),
+          to: expect.any(Number),
+        }),
+      ],
+    })
+  })
+
   it('combines CSS once in deterministic dependency-first traversal order', async () => {
     const result = await compileReactProject(project({
       'src/main.jsx': "import './base.css'\nimport './theme.css'\nexport default null",
@@ -107,6 +159,54 @@ export default function App() {
     expect(result.css).toBe(
       '* { box-sizing: border-box; }\n.base { color: black; }\n.theme { color: rebeccapurple; }',
     )
+  })
+
+  it('resolves and removes unquoted url CSS imports', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': "import './a.css'",
+      'src/a.css': '@import url(./b.css);\n.a { color: red; }',
+      'src/b.css': '.b { color: blue; }',
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.css).toBe(
+      '.b { color: blue; }\n.a { color: red; }',
+    )
+    expect(result.css).not.toContain('@import')
+  })
+
+  it('rejects cycles formed by unquoted url CSS imports', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': "import './a.css'",
+      'src/a.css': '@import url(./b.css);',
+      'src/b.css': '@import url(./a.css);',
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.circularCss',
+          source: 'src/b.css',
+        }),
+      ],
+    })
+  })
+
+  it('ignores CSS import text inside comments and ordinary strings', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': "import './a.css'",
+      'src/a.css': `/* @import url(./comment.css); */
+.sample::before { content: "@import './string.css';"; }
+@import url(./real.css);`,
+      'src/real.css': '.real { display: block; }',
+    }))
+
+    expect(result).toMatchObject({ ok: true })
+    expect(result.css).toContain('/* @import url(./comment.css); */')
+    expect(result.css).toContain('content: "@import \'./string.css\';"')
+    expect(result.css).toContain('.real { display: block; }')
+    expect(result.css).not.toContain('@import url(./real.css)')
   })
 
   it('returns a positioned diagnostic for circular CSS imports', async () => {
@@ -123,7 +223,26 @@ export default function App() {
           code: 'react.circularCss',
           source: 'src/b.css',
           line: 1,
-          column: 9,
+          column: 10,
+        }),
+      ],
+    })
+  })
+
+  it('uses one-based columns for CSS dependency diagnostics', async () => {
+    const result = await compileReactProject(project({
+      'src/main.jsx': "import './a.css'",
+      'src/a.css': "  @import './missing.css';",
+    }))
+
+    expect(result).toMatchObject({
+      ok: false,
+      diagnostics: [
+        expect.objectContaining({
+          code: 'react.missingModule',
+          source: 'src/a.css',
+          line: 1,
+          column: 12,
         }),
       ],
     })

@@ -2,14 +2,14 @@ import { REACT_ENTRY_PATH } from './defaultReactProject.js'
 import { buildDependencyGraph, resolveModuleSpecifier } from './moduleResolver.js'
 import { reactCompilerLoader } from './reactCompilerLoader.js'
 
-const CSS_IMPORT_PATTERN = /@import\s+(?:url\(\s*)?['"]([^'"]+)['"]\s*\)?\s*;?/g
-
 const errorMessage = (code) => ({
   'react.circularCss': 'Circular CSS import',
   'react.dynamicImport': 'Dynamic import is not supported',
   'react.missingModule': 'Imported module was not found',
   'react.rootEscape': 'Import escapes the project root',
   'react.syntax': 'Invalid JavaScript or JSX syntax',
+  'react.transform': 'JavaScript or JSX could not be transformed',
+  'react.unsupportedExtension': 'File extension is not supported',
   'react.unsupportedPackage': 'Package is not supported',
 }[code] ?? 'React project compilation failed')
 
@@ -19,15 +19,30 @@ const withMessage = (diagnostic) => ({
   ...diagnostic,
 })
 
-function syntaxDiagnostic(error, id, source) {
-  const position = Number.isInteger(error.pos) ? error.pos : 0
+function offsetForLocation(source, location) {
+  if (!location || !Number.isInteger(location.line)) return 0
+  const lines = source.split('\n')
+  const lineIndex = Math.max(0, Math.min(lines.length - 1, location.line - 1))
+  return lines
+    .slice(0, lineIndex)
+    .reduce((offset, line) => offset + line.length + 1, 0) +
+    Math.max(0, location.column ?? 0)
+}
+
+function compilerDiagnostic(error, code, id, source) {
+  const rawPosition = Number.isInteger(error.pos)
+    ? error.pos
+    : offsetForLocation(source, error.loc)
+  const from = source.length > 0
+    ? Math.max(0, Math.min(source.length - 1, rawPosition))
+    : 0
   return withMessage({
-    code: 'react.syntax',
+    code,
     source: id,
     line: error.loc?.line ?? 1,
-    column: (error.loc?.column ?? position) + 1,
-    from: position,
-    to: Math.min(source.length, position + 1),
+    column: (error.loc?.column ?? from) + 1,
+    from,
+    to: source.length > 0 ? Math.min(source.length, from + 1) : 0,
   })
 }
 
@@ -54,7 +69,10 @@ function inspectJavaScript(compiler, id, source) {
       },
     }).ast
   } catch (error) {
-    return { dependencies: [], diagnostics: [syntaxDiagnostic(error, id, source)] }
+    return {
+      dependencies: [],
+      diagnostics: [compilerDiagnostic(error, 'react.syntax', id, source)],
+    }
   }
 
   const dependencies = []
@@ -89,6 +107,15 @@ function inspectJavaScript(compiler, id, source) {
       }))
     }
 
+    if (
+      value.type === 'CallExpression' &&
+      value.callee?.type === 'Identifier' &&
+      value.callee.name === 'require' &&
+      value.arguments?.[0]?.type === 'StringLiteral'
+    ) {
+      dependencies.push(sourceDependency(value.arguments[0]))
+    }
+
     for (const child of Object.values(value)) {
       if (Array.isArray(child)) child.forEach(walk)
       else walk(child)
@@ -99,24 +126,155 @@ function inspectJavaScript(compiler, id, source) {
   return { dependencies, diagnostics }
 }
 
-function inspectCss(id, source) {
-  const dependencies = []
+function skipCssString(source, start) {
+  const quote = source[start]
+  let index = start + 1
+  while (index < source.length) {
+    if (source[index] === '\\') {
+      index += 2
+    } else if (source[index] === quote) {
+      return index + 1
+    } else {
+      index += 1
+    }
+  }
+  return source.length
+}
 
-  for (const match of source.matchAll(CSS_IMPORT_PATTERN)) {
-    const specifierOffset = match[0].indexOf(match[1])
-    const from = match.index + specifierOffset
-    const before = source.slice(0, from)
-    const lines = before.split('\n')
-    dependencies.push({
-      specifier: match[1],
-      line: lines.length,
-      column: lines.at(-1).length,
-      from: match.index,
-      to: match.index + match[0].length - (match[0].endsWith(';') ? 1 : 0),
-    })
+function skipCssComment(source, start) {
+  const end = source.indexOf('*/', start + 2)
+  return end === -1 ? source.length : end + 2
+}
+
+function skipCssTrivia(source, start) {
+  let index = start
+  while (index < source.length) {
+    if (/\s/.test(source[index])) {
+      index += 1
+    } else if (source.startsWith('/*', index)) {
+      index = skipCssComment(source, index)
+    } else {
+      break
+    }
+  }
+  return index
+}
+
+function parseCssImportTarget(source, start) {
+  let index = skipCssTrivia(source, start)
+  const quote = source[index]
+  if (quote === "'" || quote === '"') {
+    const end = skipCssString(source, index)
+    if (end <= index + 1 || source[end - 1] !== quote) return null
+    return {
+      specifierStart: index + 1,
+      specifierEnd: end - 1,
+      next: end,
+    }
   }
 
-  return { id, dependencies, diagnostics: [] }
+  if (source.slice(index, index + 3).toLowerCase() !== 'url') return null
+  index = skipCssTrivia(source, index + 3)
+  if (source[index] !== '(') return null
+  index = skipCssTrivia(source, index + 1)
+
+  if (source[index] === "'" || source[index] === '"') {
+    const quoted = parseCssImportTarget(source, index)
+    if (!quoted) return null
+    const close = skipCssTrivia(source, quoted.next)
+    if (source[close] !== ')') return null
+    return { ...quoted, next: close + 1 }
+  }
+
+  const specifierStart = index
+  while (
+    index < source.length &&
+    source[index] !== ')' &&
+    !/\s/.test(source[index])
+  ) {
+    index += source[index] === '\\' ? 2 : 1
+  }
+  const specifierEnd = index
+  index = skipCssTrivia(source, index)
+  if (specifierEnd === specifierStart || source[index] !== ')') return null
+  return { specifierStart, specifierEnd, next: index + 1 }
+}
+
+function endOfCssImport(source, start) {
+  let index = start
+  while (index < source.length) {
+    if (source.startsWith('/*', index)) {
+      index = skipCssComment(source, index)
+    } else if (source[index] === "'" || source[index] === '"') {
+      index = skipCssString(source, index)
+    } else if (source[index] === ';') {
+      return index + 1
+    } else {
+      index += 1
+    }
+  }
+  return start
+}
+
+function scanCssImports(source) {
+  const dependencies = []
+  let index = 0
+
+  while (index < source.length) {
+    if (source.startsWith('/*', index)) {
+      index = skipCssComment(source, index)
+      continue
+    }
+    if (source[index] === "'" || source[index] === '"') {
+      index = skipCssString(source, index)
+      continue
+    }
+    if (
+      source[index] !== '@' ||
+      source.slice(index, index + 7).toLowerCase() !== '@import' ||
+      /[\w-]/.test(source[index + 7] ?? '')
+    ) {
+      index += 1
+      continue
+    }
+
+    const target = parseCssImportTarget(source, index + 7)
+    const statementTo = target ? endOfCssImport(source, target.next) : index
+    if (!target || statementTo === index) {
+      index += 1
+      continue
+    }
+
+    const before = source.slice(0, target.specifierStart)
+    const lines = before.split('\n')
+    dependencies.push({
+      specifier: source.slice(target.specifierStart, target.specifierEnd),
+      line: lines.length,
+      column: lines.at(-1).length + 1,
+      from: target.specifierStart,
+      to: target.specifierEnd,
+      statementFrom: index,
+      statementTo,
+    })
+    index = statementTo
+  }
+
+  return dependencies
+}
+
+function inspectCss(id, source) {
+  return { id, dependencies: scanCssImports(source), diagnostics: [] }
+}
+
+function removeCssImports(source, dependencies) {
+  let result = ''
+  let cursor = 0
+
+  for (const dependency of dependencies) {
+    result += source.slice(cursor, dependency.statementFrom)
+    cursor = dependency.statementTo
+  }
+  return `${result}${source.slice(cursor)}`.trim()
 }
 
 function dependencyMap(id, files, inspection) {
@@ -130,6 +288,7 @@ function dependencyMap(id, files, inspection) {
 
 function compileModule(compiler, id, source) {
   return compiler.transform(source, {
+    ast: true,
     filename: id,
     presets: [
       ['env', { modules: 'commonjs' }],
@@ -137,7 +296,32 @@ function compileModule(compiler, id, source) {
     ],
     sourceFileName: id,
     sourceMaps: 'inline',
-  }).code
+  })
+}
+
+function staticRequires(ast) {
+  const specifiers = new Set()
+  const seen = new Set()
+
+  function walk(value) {
+    if (!value || typeof value !== 'object' || seen.has(value)) return
+    seen.add(value)
+    if (
+      value.type === 'CallExpression' &&
+      value.callee?.type === 'Identifier' &&
+      value.callee.name === 'require' &&
+      value.arguments?.[0]?.type === 'StringLiteral'
+    ) {
+      specifiers.add(value.arguments[0].value)
+    }
+    for (const child of Object.values(value)) {
+      if (Array.isArray(child)) child.forEach(walk)
+      else walk(child)
+    }
+  }
+
+  walk(ast)
+  return specifiers
 }
 
 export async function compileReactProject(reactProject) {
@@ -167,11 +351,20 @@ export async function compileReactProject(reactProject) {
 
   for (const id of graph.modules) {
     const source = files[id].content
-    const code = compileModule(compiler, id, source)
+    let transformed
+    try {
+      transformed = compileModule(compiler, id, source)
+    } catch (error) {
+      return {
+        ok: false,
+        diagnostics: [compilerDiagnostic(error, 'react.transform', id, source)],
+      }
+    }
+    const code = transformed.code
     const dependencies = dependencyMap(id, files, inspections.get(id))
     const internalDependencies = []
 
-    if (/require\(["']react\/jsx-runtime["']\)/.test(code)) {
+    if (staticRequires(transformed.ast).has('react/jsx-runtime')) {
       dependencies['react/jsx-runtime'] = 'react/jsx-runtime'
       internalDependencies.push('react/jsx-runtime')
     }
@@ -183,7 +376,7 @@ export async function compileReactProject(reactProject) {
   for (const id of graph.styles) sources[id] = files[id].content
 
   const css = graph.styles
-    .map((id) => files[id].content.replace(CSS_IMPORT_PATTERN, '').trim())
+    .map((id) => removeCssImports(files[id].content, inspections.get(id).dependencies))
     .filter(Boolean)
     .join('\n')
 

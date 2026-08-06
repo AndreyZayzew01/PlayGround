@@ -1,18 +1,33 @@
 export const USER_RUNTIME_PACKAGES = new Set(['react', 'react-dom/client'])
 
 const JAVASCRIPT_EXTENSIONS = ['.js', '.jsx']
+const SUPPORTED_EXTENSIONS = new Set([...JAVASCRIPT_EXTENSIONS, '.css'])
 
 const fileKind = (path) => (path.endsWith('.css') ? 'css' : 'javascript')
 
 const isFile = (files, path) => files[path]?.type === 'file'
 
+function pathExtension(path) {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot) : ''
+}
+
 function normalizeRelativePath(importer, specifier) {
   const importerParts = importer.split('/')
+  if (
+    importerParts.length < 2 ||
+    importerParts[0] !== 'src' ||
+    importerParts.some((part) => !part || part === '.' || part === '..')
+  ) {
+    return null
+  }
   importerParts.pop()
 
   for (const part of specifier.split('/')) {
     if (!part || part === '.') continue
     if (part === '..') {
+      if (importerParts.length <= 1) return null
       importerParts.pop()
     } else {
       importerParts.push(part)
@@ -44,13 +59,23 @@ export function resolveModuleSpecifier({ importer, specifier, files }) {
     }
   }
 
-  const candidates = [
-    basePath,
-    ...JAVASCRIPT_EXTENSIONS.map((extension) => `${basePath}${extension}`),
-    ...JAVASCRIPT_EXTENSIONS.map(
-      (extension) => `${basePath}/index${extension}`,
-    ),
-  ]
+  const extension = pathExtension(basePath)
+  if (extension && !SUPPORTED_EXTENSIONS.has(extension)) {
+    return {
+      ok: false,
+      code: 'react.unsupportedExtension',
+      variables: { specifier },
+    }
+  }
+
+  const candidates = extension
+    ? [basePath]
+    : [
+        ...JAVASCRIPT_EXTENSIONS.map((fallback) => `${basePath}${fallback}`),
+        ...JAVASCRIPT_EXTENSIONS.map(
+          (fallback) => `${basePath}/index${fallback}`,
+        ),
+      ]
   const id = candidates.find((candidate) => isFile(files, candidate))
 
   if (!id) {

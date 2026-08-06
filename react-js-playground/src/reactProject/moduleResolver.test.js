@@ -72,6 +72,78 @@ describe('resolveModuleSpecifier', () => {
     })
   })
 
+  it('rejects traversal as soon as it leaves src even when it later re-enters', () => {
+    const traversalFiles = {
+      ...files,
+      'src/deep': { type: 'folder' },
+      'src/deep/App.jsx': file(),
+      'src/inside.js': file(),
+    }
+
+    expect(
+      resolveModuleSpecifier({
+        importer: 'src/deep/App.jsx',
+        specifier: '../../../src/inside.js',
+        files: traversalFiles,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'react.rootEscape',
+      variables: { specifier: '../../../src/inside.js' },
+    })
+    expect(
+      resolveModuleSpecifier({
+        importer: 'outside/App.jsx',
+        specifier: '../src/inside.js',
+        files: traversalFiles,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'react.rootEscape',
+      variables: { specifier: '../src/inside.js' },
+    })
+  })
+
+  it('uses exact-only resolution for supported explicit extensions', () => {
+    const extensionFiles = {
+      ...files,
+      'src/odd.js.jsx': file(),
+      'src/odd.js': { type: 'folder' },
+      'src/odd.js/index.jsx': file(),
+    }
+
+    expect(
+      resolveModuleSpecifier({
+        importer: 'src/App.jsx',
+        specifier: './odd.js',
+        files: extensionFiles,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'react.missingModule',
+      variables: { specifier: './odd.js' },
+    })
+  })
+
+  it('rejects unsupported explicit extensions even when the file exists', () => {
+    const extensionFiles = {
+      ...files,
+      'src/data.ts': file('export default 1'),
+    }
+
+    expect(
+      resolveModuleSpecifier({
+        importer: 'src/App.jsx',
+        specifier: './data.ts',
+        files: extensionFiles,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'react.unsupportedExtension',
+      variables: { specifier: './data.ts' },
+    })
+  })
+
   it('reports missing relative modules', () => {
     expect(
       resolveModuleSpecifier({ importer: 'src/App.jsx', specifier: './Missing', files }),
