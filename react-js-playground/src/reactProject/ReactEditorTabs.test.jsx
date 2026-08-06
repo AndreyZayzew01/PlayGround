@@ -5,6 +5,26 @@ import { createDefaultReactProject } from './defaultReactProject.js'
 import { ReactEditorTabs } from './ReactEditorTabs.jsx'
 
 describe('ReactEditorTabs', () => {
+  it('selects one supported fallback when the active file is unsupported', () => {
+    const project = structuredClone(createDefaultReactProject())
+    project.files['src/README.md'] = { type: 'file', content: '# Notes' }
+    project.openFiles = ['src/README.md', 'src/App.jsx']
+    project.activeFile = 'src/README.md'
+    render(
+      <ReactEditorTabs
+        language="en"
+        project={project}
+        onOpenFile={vi.fn()}
+        onCloseFile={vi.fn()}
+      />,
+    )
+
+    const app = screen.getByRole('tab', { name: 'src/App.jsx' })
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(app).toHaveAttribute('aria-selected', 'true')
+    expect(app).toHaveAttribute('tabindex', '0')
+  })
+
   it('activates tabs and closes them without deleting files', async () => {
     const user = userEvent.setup()
     const project = structuredClone(createDefaultReactProject())

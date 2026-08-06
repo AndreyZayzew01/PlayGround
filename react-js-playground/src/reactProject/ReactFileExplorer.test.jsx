@@ -23,6 +23,25 @@ function renderExplorer(overrides = {}) {
 }
 
 describe('ReactFileExplorer', () => {
+  it('falls back to the root creation parent when selectedPath is null', async () => {
+    const user = userEvent.setup()
+    let rendered
+
+    expect(() => {
+      rendered = renderExplorer({ selectedPath: null })
+    }).not.toThrow()
+
+    await user.click(screen.getByRole('button', { name: 'Add file' }))
+    await user.type(screen.getByRole('textbox', { name: 'Add file' }), 'New.jsx')
+    await user.click(screen.getByRole('button', { name: 'Add file' }))
+
+    expect(rendered.props.onCreateNode).toHaveBeenCalledWith(
+      'src',
+      'New.jsx',
+      'file',
+    )
+  })
+
   it('renders folders first and delegates folder toggling and file opening', async () => {
     const user = userEvent.setup()
     const { props } = renderExplorer()

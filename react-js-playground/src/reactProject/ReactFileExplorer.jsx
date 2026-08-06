@@ -60,8 +60,15 @@ export function ReactFileExplorer({
   const nodeRefs = useRef(new Map())
   const rovingPath = visiblePaths.has(focusedPath) ? focusedPath : initialPath
   const selectedNode = project.files[selectedPath]
+  const selectedParent = selectedNode?.type === 'file'
+    ? parentPath(selectedPath)
+    : null
   const selectedFolder =
-    selectedNode?.type === 'folder' ? selectedPath : parentPath(selectedPath)
+    selectedNode?.type === 'folder'
+      ? selectedPath
+      : project.files[selectedParent]?.type === 'folder'
+        ? selectedParent
+        : 'src'
 
   function moveFocus(path) {
     if (!path) return

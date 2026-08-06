@@ -47,7 +47,7 @@ export function ReactEditorTabs({
     )
   }
 
-  const rovingPath = openFiles.includes(project.activeFile)
+  const activeTabPath = openFiles.includes(project.activeFile)
     ? project.activeFile
     : openFiles[0]
 
@@ -59,7 +59,7 @@ export function ReactEditorTabs({
     >
       {openFiles.map((path, index) => {
         const name = fileName(path)
-        const active = project.activeFile === path
+        const active = activeTabPath === path
 
         return (
           <div className="react-editor-tabs__item" role="presentation" key={path}>
@@ -72,7 +72,7 @@ export function ReactEditorTabs({
               role="tab"
               aria-label={path}
               aria-selected={active}
-              tabIndex={rovingPath === path ? 0 : -1}
+              tabIndex={activeTabPath === path ? 0 : -1}
               title={path}
               onClick={() => onOpenFile(path)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
