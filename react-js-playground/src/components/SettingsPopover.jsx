@@ -5,9 +5,11 @@ export function SettingsPopover({
   language,
   autoRun,
   autoFormat,
+  themeMode,
   onLanguageChange,
   onAutoRunChange,
   onAutoFormatChange,
+  onThemeModeChange,
   onReset,
 }) {
   const [open, setOpen] = useState(false)
@@ -87,6 +89,18 @@ export function SettingsPopover({
             >
               <option value="ru">{t(language, 'language.ru')}</option>
               <option value="en">{t(language, 'language.en')}</option>
+            </select>
+          </label>
+
+          <label>
+            {t(language, 'settings.theme')}
+            <select
+              value={themeMode}
+              onChange={(event) => onThemeModeChange(event.target.value)}
+            >
+              <option value="system">{t(language, 'theme.system')}</option>
+              <option value="light">{t(language, 'theme.light')}</option>
+              <option value="dark">{t(language, 'theme.dark')}</option>
             </select>
           </label>
 

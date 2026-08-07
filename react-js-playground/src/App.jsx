@@ -36,6 +36,7 @@ import {
   WORKSPACE_MODE_JAVASCRIPT,
   WORKSPACE_MODE_REACT,
 } from './project/workspaceMode.js'
+import { useTheme } from './theme/useTheme.js'
 
 const editorLanguages = ['html', 'css', 'javascript']
 const keyboardSplitStep = 2
@@ -98,6 +99,7 @@ function combinePreviewErrorName(name, message) {
 }
 
 function App() {
+  const { themeMode, setThemeMode } = useTheme()
   const [initialLoad] = useState(() =>
     loadProject(window.localStorage, navigator.language))
   const [project, setProject] = useState(initialLoad.project)
@@ -467,6 +469,7 @@ function App() {
           workspaceMode={project.workspaceMode}
           autoRun={project.autoRun}
           autoFormat={project.autoFormat}
+          themeMode={themeMode}
           saveStatus={saveStatus}
           onRun={reactMode ? reactWorkspace.runProject : runProject}
           onFormatAll={() => {
@@ -489,6 +492,7 @@ function App() {
           onAutoFormatChange={(autoFormat) => {
             updateProject((current) => ({ ...current, autoFormat }))
           }}
+          onThemeModeChange={setThemeMode}
         />
         {notice && <p role="status">{t(project.language, notice)}</p>}
       </header>

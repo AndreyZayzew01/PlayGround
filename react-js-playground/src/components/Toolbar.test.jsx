@@ -13,6 +13,7 @@ describe('Toolbar', () => {
     const onLanguageChange = vi.fn()
     const onAutoRunChange = vi.fn()
     const onAutoFormatChange = vi.fn()
+    const onThemeModeChange = vi.fn()
 
     render(
       <Toolbar
@@ -20,6 +21,7 @@ describe('Toolbar', () => {
         workspaceMode="web"
         autoRun
         autoFormat={false}
+        themeMode="system"
         saveStatus="saved"
         onRun={onRun}
         onFormatAll={onFormatAll}
@@ -27,6 +29,7 @@ describe('Toolbar', () => {
         onLanguageChange={onLanguageChange}
         onAutoRunChange={onAutoRunChange}
         onAutoFormatChange={onAutoFormatChange}
+        onThemeModeChange={onThemeModeChange}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -40,6 +43,7 @@ describe('Toolbar', () => {
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.formatAll') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.selectOptions(screen.getByLabelText(t('ru', 'toolbar.language')), 'en')
+    await user.selectOptions(screen.getByLabelText(t('ru', 'settings.theme')), 'dark')
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoRun')))
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoFormat')))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.reset') }))
@@ -50,6 +54,7 @@ describe('Toolbar', () => {
     expect(onLanguageChange).toHaveBeenCalledWith('en')
     expect(onAutoRunChange).toHaveBeenCalledWith(false)
     expect(onAutoFormatChange).toHaveBeenCalledWith(true)
+    expect(onThemeModeChange).toHaveBeenCalledWith('dark')
   })
 
   it('localizes the saving status in English', () => {
@@ -59,6 +64,7 @@ describe('Toolbar', () => {
         workspaceMode="web"
         autoRun={false}
         autoFormat={false}
+        themeMode="system"
         saveStatus="saving"
         onRun={vi.fn()}
         onFormatAll={vi.fn()}
@@ -66,6 +72,7 @@ describe('Toolbar', () => {
         onLanguageChange={vi.fn()}
         onAutoRunChange={vi.fn()}
         onAutoFormatChange={vi.fn()}
+        onThemeModeChange={vi.fn()}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -81,6 +88,7 @@ describe('Toolbar', () => {
       language: 'ru',
       autoRun: true,
       autoFormat: false,
+      themeMode: 'system',
       saveStatus: 'saved',
       onRun: vi.fn(),
       onFormatAll: vi.fn(),
@@ -88,6 +96,7 @@ describe('Toolbar', () => {
       onLanguageChange: vi.fn(),
       onAutoRunChange: vi.fn(),
       onAutoFormatChange: vi.fn(),
+      onThemeModeChange: vi.fn(),
       onWorkspaceModeChange,
     }
     const { rerender } = render(

@@ -9,9 +9,11 @@ function renderSettings(overrides = {}) {
     language: 'en',
     autoRun: true,
     autoFormat: false,
+    themeMode: 'system',
     onLanguageChange: vi.fn(),
     onAutoRunChange: vi.fn(),
     onAutoFormatChange: vi.fn(),
+    onThemeModeChange: vi.fn(),
     onReset: vi.fn(),
     ...overrides,
   }
@@ -33,11 +35,13 @@ describe('SettingsPopover', () => {
     })
     expect(dialog).toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText(t('en', 'toolbar.language')), 'ru')
+    await user.selectOptions(screen.getByLabelText(t('en', 'settings.theme')), 'dark')
     await user.click(screen.getByLabelText(t('en', 'toolbar.autoRun')))
     await user.click(screen.getByLabelText(t('en', 'toolbar.autoFormat')))
     await user.click(screen.getByRole('button', { name: t('en', 'toolbar.reset') }))
 
     expect(props.onLanguageChange).toHaveBeenCalledWith('ru')
+    expect(props.onThemeModeChange).toHaveBeenCalledWith('dark')
     expect(props.onAutoRunChange).toHaveBeenCalledWith(false)
     expect(props.onAutoFormatChange).toHaveBeenCalledWith(true)
     expect(props.onReset).toHaveBeenCalledOnce()

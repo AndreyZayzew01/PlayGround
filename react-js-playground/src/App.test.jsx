@@ -7,6 +7,7 @@ import * as FormatSourceModule from './editor/formatSource.js'
 import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
+import { THEME_STORAGE_KEY } from './theme/themeStorage.js'
 
 const MOBILE_MEDIA_QUERY = '(max-width: 899px)'
 
@@ -1210,6 +1211,25 @@ describe('App orchestration', () => {
     expect(screen.getByLabelText('Language')).toHaveValue('en')
     expect(editorView('html').state.doc.toString()).toContain('Hello, Playground!')
     expect(window.confirm).toHaveBeenCalledWith(t('en', 'confirm.reset'))
+  })
+
+  it('persists the selected theme independently from project reset', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ language: 'ru' })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    await user.selectOptions(screen.getByLabelText('Тема'), 'light')
+
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }))
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+
+    expect(screen.getByLabelText('Тема')).toHaveValue('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
   })
 
   it('uses the localized fullscreen close label', async () => {
