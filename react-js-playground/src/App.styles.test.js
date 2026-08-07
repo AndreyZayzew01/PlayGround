@@ -145,4 +145,13 @@ describe('responsive visual system', () => {
       /\.settings-popover__panel\s*\{[^}]*right:\s*12px[^}]*left:\s*12px[^}]*width:\s*auto/,
     )
   })
+
+  it('stretches React editor and output groups to their resizable rows', () => {
+    expect(appCss).toMatch(
+      /\.react-workspace__top,\s*\.react-workspace__bottom\s*\{[^}]*display:\s*grid[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\)[^}]*overflow:\s*hidden/,
+    )
+    expect(appCss).toMatch(
+      /\.react-workspace__editor-group,\s*\.react-workspace__output-group\s*\{[^}]*height:\s*100%/,
+    )
+  })
 })

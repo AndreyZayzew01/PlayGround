@@ -343,6 +343,18 @@
   min-height: 0;
 }
 
+.react-workspace__top,
+.react-workspace__bottom {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.react-workspace__editor-group,
+.react-workspace__output-group {
+  height: 100%;
+}
+
 .react-workspace__top {
   position: relative;
 }
