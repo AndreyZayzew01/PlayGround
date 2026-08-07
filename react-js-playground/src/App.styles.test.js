@@ -125,4 +125,24 @@ describe('responsive visual system', () => {
     expect(indexCss).toContain(':focus-visible')
     expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
   })
+
+  it('defines complete light and dark theme tokens', () => {
+    expect(appCss).toContain(":root[data-theme='light']")
+    expect(appCss).toContain('--surface-root: #f4f6fb')
+    expect(appCss).toContain('--text-main: #172033')
+    expect(appCss).toContain('--preview-canvas: #ffffff')
+    expect(indexCss).toContain('color-scheme: dark')
+    expect(indexCss).toContain(":root[data-theme='light']")
+  })
+
+  it('keeps the settings dropdown inside a narrow viewport', () => {
+    const narrowCss = appCss.slice(appCss.indexOf('@media (max-width: 560px)'))
+
+    expect(narrowCss).toMatch(
+      /\.settings-popover\s*\{[^}]*position:\s*static/,
+    )
+    expect(narrowCss).toMatch(
+      /\.settings-popover__panel\s*\{[^}]*right:\s*12px[^}]*left:\s*12px[^}]*width:\s*auto/,
+    )
+  })
 })

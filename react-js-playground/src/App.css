@@ -17,10 +17,34 @@
   --warning: #f6c85f;
   --error: #ff7b8b;
   --info: #67d5ff;
+  --on-accent: #ffffff;
+  --accent-border: rgba(129, 140, 248, 0.66);
+  --accent-outline: rgba(129, 140, 248, 0.7);
+  --accent-ring: rgba(129, 140, 248, 0.16);
+  --accent-gradient-end: #4f46e5;
+  --accent-radial: rgba(99, 102, 241, 0.16);
+  --error-radial: rgba(255, 123, 139, 0.14);
+  --surface-log: rgba(255, 255, 255, 0.025);
+  --editor-gutter: #090d17;
+  --warning-border: rgba(246, 200, 95, 0.35);
+  --warning-surface: #27210f;
+  --warning-text: #ffe9a9;
+  --warning-log-text: #ffe3a3;
+  --error-surface: rgba(255, 123, 139, 0.07);
+  --error-surface-hover: rgba(255, 123, 139, 0.11);
+  --error-border: rgba(255, 123, 139, 0.18);
+  --error-border-strong: rgba(255, 123, 139, 0.5);
+  --error-text: #ffd4da;
+  --error-log-text: #ffc0c8;
+  --info-log-text: #b5ebff;
+  --result-text: #c8f7dd;
+  --preview-canvas: #ffffff;
+  --shadow-color: rgba(0, 0, 0, 0.24);
+  --shadow-header: 0 10px 35px rgba(0, 0, 0, 0.16);
   --radius-large: 18px;
   --radius-medium: 12px;
   --radius-small: 8px;
-  --shadow-panel: 0 20px 50px rgba(0, 0, 0, 0.24);
+  --shadow-panel: 0 20px 50px var(--shadow-color);
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
@@ -32,7 +56,7 @@
   height: 100dvh;
   color: var(--text-main);
   background:
-    radial-gradient(circle at 12% -10%, rgba(99, 102, 241, 0.16), transparent 28rem),
+    radial-gradient(circle at 12% -10%, var(--accent-radial), transparent 28rem),
     var(--surface-root);
 }
 
@@ -45,7 +69,7 @@
   padding: 14px clamp(16px, 2vw, 30px);
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface-header);
-  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-header);
   backdrop-filter: blur(18px);
 }
 
@@ -65,10 +89,10 @@
   max-width: min(440px, calc(100vw - 32px));
   margin: 0;
   padding: 9px 12px;
-  border: 1px solid rgba(246, 200, 95, 0.35);
+  border: 1px solid var(--warning-border);
   border-radius: var(--radius-small);
-  color: #ffe9a9;
-  background: #27210f;
+  color: var(--warning-text);
+  background: var(--warning-surface);
   box-shadow: var(--shadow-panel);
   font-size: 0.82rem;
 }
@@ -163,9 +187,9 @@
 }
 
 .app-toolbar__run {
-  border-color: rgba(129, 140, 248, 0.66);
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--accent-strong), #4f46e5);
+  border-color: var(--accent-border);
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--accent-strong), var(--accent-gradient-end));
   box-shadow: 0 8px 22px rgba(79, 70, 229, 0.28);
 }
 
@@ -187,7 +211,7 @@
 
 .app-toolbar .mode-switcher__option[aria-checked="true"] {
   border-color: rgba(129, 140, 248, 0.56);
-  color: #ffffff;
+  color: var(--on-accent);
   background: var(--accent-strong);
 }
 
@@ -226,6 +250,21 @@
   justify-content: space-between;
 }
 
+.app-root,
+.app-header,
+.settings-popover__panel,
+.editor-grid__panel,
+.react-workspace__editor,
+.react-file-explorer,
+.preview-pane,
+.react-preview-pane,
+.output-panel {
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
 .app-main {
   --editor-ratio: 55%;
 
@@ -235,6 +274,51 @@
   min-height: 0;
   padding: 14px clamp(12px, 1.4vw, 22px) 18px;
   overflow: hidden;
+}
+
+:root[data-theme='light'] {
+  --surface-root: #f4f6fb;
+  --surface-header: rgba(255, 255, 255, 0.92);
+  --surface-panel: #ffffff;
+  --surface-panel-raised: #f7f8fc;
+  --surface-input: #f1f3f8;
+  --surface-hover: #e9edfa;
+  --border-subtle: #d8deea;
+  --border-strong: #aab4c6;
+  --accent: #6366f1;
+  --accent-strong: #4f46e5;
+  --accent-soft: rgba(79, 70, 229, 0.11);
+  --text-main: #172033;
+  --text-secondary: #46536b;
+  --text-muted: #6f7b91;
+  --success: #16845b;
+  --warning: #a86808;
+  --error: #c43d55;
+  --info: #087ea4;
+  --on-accent: #ffffff;
+  --accent-border: rgba(79, 70, 229, 0.58);
+  --accent-outline: rgba(79, 70, 229, 0.62);
+  --accent-ring: rgba(79, 70, 229, 0.14);
+  --accent-gradient-end: #4338ca;
+  --accent-radial: rgba(79, 70, 229, 0.09);
+  --error-radial: rgba(196, 61, 85, 0.09);
+  --surface-log: rgba(23, 32, 51, 0.035);
+  --editor-gutter: #f6f8fc;
+  --warning-border: rgba(168, 104, 8, 0.28);
+  --warning-surface: #fff7df;
+  --warning-text: #704700;
+  --warning-log-text: #815208;
+  --error-surface: rgba(196, 61, 85, 0.07);
+  --error-surface-hover: rgba(196, 61, 85, 0.12);
+  --error-border: rgba(196, 61, 85, 0.22);
+  --error-border-strong: rgba(196, 61, 85, 0.52);
+  --error-text: #9f2940;
+  --error-log-text: #a92f47;
+  --info-log-text: #087494;
+  --result-text: #14724f;
+  --preview-canvas: #ffffff;
+  --shadow-color: rgba(23, 32, 51, 0.14);
+  --shadow-header: 0 10px 35px rgba(23, 32, 51, 0.09);
 }
 
 .app-main--react {
@@ -347,13 +431,13 @@
 .vertical-resize-handle:focus-visible span {
   height: 72px;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .vertical-resize-handle--dragging span {
   height: 72px;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.12);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .editor-grid__panels .vertical-resize-handle span {
@@ -375,7 +459,7 @@
   width: 5px;
   height: calc(100% - 24px);
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.16);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 .editor-grid__tabs {
@@ -465,8 +549,8 @@
   padding: 7px 8px;
   border-left: 3px solid var(--error);
   border-radius: 4px;
-  color: #ffd4da;
-  background: rgba(255, 123, 139, 0.07);
+  color: var(--error-text);
+  background: var(--error-surface);
   font-size: 0.75rem;
 }
 
@@ -495,7 +579,7 @@
 
 .react-file-explorer__item[aria-selected="true"] {
   border-color: rgba(129, 140, 248, 0.34);
-  color: #ffffff;
+  color: var(--text-main);
   background: var(--accent-soft);
 }
 
@@ -720,16 +804,16 @@
 .editor-grid__panel .cm-gutters {
   border-right-color: var(--border-subtle);
   color: var(--text-muted);
-  background: #090d17;
+  background: var(--editor-gutter);
 }
 
 .editor-grid__panel .cm-activeLine,
 .editor-grid__panel .cm-activeLineGutter {
-  background: rgba(129, 140, 248, 0.08);
+  background: var(--accent-soft);
 }
 
 .editor-grid__panel .cm-focused {
-  outline: 1px solid rgba(129, 140, 248, 0.7);
+  outline: 1px solid var(--accent-outline);
   outline-offset: -1px;
 }
 
@@ -751,7 +835,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   color: var(--text-main);
-  background: #111728;
+  background: var(--surface-panel-raised);
   box-shadow: var(--shadow-panel);
 }
 
@@ -865,7 +949,7 @@
   margin: 8px;
   overflow: hidden;
   border-radius: var(--radius-small);
-  background: #ffffff;
+  background: var(--preview-canvas);
 }
 
 .preview-pane iframe {
@@ -875,7 +959,7 @@
   min-height: 0;
   border: 0;
   color-scheme: light;
-  background: #ffffff;
+  background: var(--preview-canvas);
 }
 
 .preview-pane--fullscreen {
@@ -964,23 +1048,23 @@
   border-left: 3px solid var(--border-strong);
   border-radius: 4px;
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--surface-log);
   overflow-wrap: anywhere;
 }
 
 .output-panel ol li[data-level="warn"] {
   border-left-color: var(--warning);
-  color: #ffe3a3;
+  color: var(--warning-log-text);
 }
 
 .output-panel ol li[data-level="error"] {
   border-left-color: var(--error);
-  color: #ffc0c8;
+  color: var(--error-log-text);
 }
 
 .output-panel ol li[data-level="info"] {
   border-left-color: var(--info);
-  color: #b5ebff;
+  color: var(--info-log-text);
 }
 
 .output-panel ul button {
@@ -989,10 +1073,10 @@
   gap: 4px 10px;
   width: 100%;
   padding: 9px 10px;
-  border: 1px solid rgba(255, 123, 139, 0.18);
+  border: 1px solid var(--error-border);
   border-radius: var(--radius-small);
-  color: #ffd4da;
-  background: rgba(255, 123, 139, 0.06);
+  color: var(--error-text);
+  background: var(--error-surface);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -1000,8 +1084,8 @@
 
 .output-panel ul button:hover,
 .output-panel ul button:focus-visible {
-  border-color: rgba(255, 123, 139, 0.5);
-  background: rgba(255, 123, 139, 0.11);
+  border-color: var(--error-border-strong);
+  background: var(--error-surface-hover);
 }
 
 .output-panel ul button > span:nth-child(2) {
@@ -1017,7 +1101,7 @@
 
 .output-panel pre {
   margin: 0;
-  color: #c8f7dd;
+  color: var(--result-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1031,7 +1115,7 @@
   place-items: center;
   color: var(--text-main);
   background:
-    radial-gradient(circle at 50% 20%, rgba(255, 123, 139, 0.14), transparent 28rem),
+    radial-gradient(circle at 50% 20%, var(--error-radial), transparent 28rem),
     var(--surface-root);
 }
 
@@ -1061,8 +1145,8 @@
 
 .error-boundary button {
   min-height: 44px;
-  border-color: rgba(129, 140, 248, 0.66);
-  color: #ffffff;
+  border-color: var(--accent-border);
+  color: var(--on-accent);
   background: var(--accent-strong);
 }
 
@@ -1148,7 +1232,7 @@
 
   .editor-grid__tabs button[aria-selected="true"] {
     border-color: rgba(129, 140, 248, 0.65);
-    color: #ffffff;
+    color: var(--text-main);
     background: var(--accent-soft);
   }
 
@@ -1206,7 +1290,7 @@
     width: min(86vw, 340px);
     padding: 10px;
     background: var(--surface-root);
-    box-shadow: 18px 0 42px rgba(0, 0, 0, 0.4);
+    box-shadow: 18px 0 42px var(--shadow-color);
   }
 
   .react-files-drawer:not(.react-files-drawer--open) {
@@ -1253,6 +1337,16 @@
 
   .app-toolbar button {
     flex: 1 1 auto;
+  }
+
+  .settings-popover {
+    position: static;
+  }
+
+  .settings-popover__panel {
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 
   .editor-grid__panel > header h2 {
