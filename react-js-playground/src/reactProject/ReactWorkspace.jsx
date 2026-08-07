@@ -45,6 +45,7 @@ export function ReactWorkspace({
   onDiagnosticsChange,
   onOpenDiagnostic,
   onPreviewEvent,
+  resolvedTheme,
 }) {
   const [isFilesOpen, setIsFilesOpen] = useState(false)
   const drawerRef = useRef(null)
@@ -157,6 +158,7 @@ export function ReactWorkspace({
                 onFormat={onFormatFile}
                 onRun={onRun}
                 onBlur={onEditorBlur}
+                resolvedTheme={resolvedTheme}
               />
             ) : null}
           </section>

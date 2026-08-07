@@ -3,7 +3,11 @@ import { completionStatus } from '@codemirror/autocomplete'
 import { indentWithTab, temporarilySetTabFocusMode } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
-import { syntaxTree } from '@codemirror/language'
+import {
+  defaultHighlightStyle,
+  syntaxHighlighting,
+  syntaxTree,
+} from '@codemirror/language'
 import { lintGutter, linter } from '@codemirror/lint'
 import { EditorState, Prec, StateEffect } from '@codemirror/state'
 import { keymap, EditorView } from '@codemirror/view'
@@ -44,6 +48,31 @@ const completionExtensions = {
 }
 
 export const diagnosticsChangedEffect = StateEffect.define()
+
+const lightEditorTheme = EditorView.theme({
+  '&': {
+    color: '#172033',
+    backgroundColor: '#ffffff',
+  },
+  '.cm-content': { caretColor: '#4f46e5' },
+  '.cm-gutters': {
+    color: '#667085',
+    backgroundColor: '#f6f8fc',
+    borderRightColor: '#d8deea',
+  },
+  '&.cm-focused .cm-cursor': { borderLeftColor: '#4f46e5' },
+  '&.cm-focused .cm-selectionBackground, ::selection': {
+    backgroundColor: '#c7d2fe',
+  },
+}, { dark: false })
+
+export const editorThemeExtension = (theme) =>
+  theme === 'light'
+    ? [
+        lightEditorTheme,
+        syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      ]
+    : oneDark
 
 export function isValidDiagnosticRange(diagnostic, documentLength) {
   return Number.isInteger(documentLength) &&
@@ -114,7 +143,6 @@ export function editorExtensions(
     basicSetup,
     languageExtensions[language],
     completionExtensions[language],
-    oneDark,
     EditorState.tabSize.of(2),
     EditorView.domEventHandlers({
       blur: () => {

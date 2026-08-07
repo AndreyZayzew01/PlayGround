@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { undo } from '@codemirror/commands'
 import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { openLintPanel } from '@codemirror/lint'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -55,6 +56,42 @@ describe('CodeEditor', () => {
 
     expect(onRun).toHaveBeenCalledOnce()
     expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('reconfigures theme without recreating the editor or losing state', () => {
+    const { rerender } = render(
+      <CodeEditor {...props} value="const n = 1" resolvedTheme="dark" />,
+    )
+    const editor = screen.getByLabelText('HTML code editor')
+    const originalView = EditorView.findFromDOM(editor)
+    const nextValue = 'const n = 1\nconst m = 2'
+
+    expect(originalView.state.facet(EditorView.darkTheme)).toBe(true)
+
+    act(() => {
+      originalView.dispatch({
+        changes: {
+          from: originalView.state.doc.length,
+          insert: '\nconst m = 2',
+        },
+        selection: { anchor: 5 },
+      })
+    })
+    originalView.scrollDOM.scrollTop = 12
+
+    rerender(
+      <CodeEditor {...props} value={nextValue} resolvedTheme="light" />,
+    )
+
+    expect(EditorView.findFromDOM(editor)).toBe(originalView)
+    expect(originalView.state.facet(EditorView.darkTheme)).toBe(false)
+    expect(originalView.state.doc.toString()).toBe(nextValue)
+    expect(originalView.state.selection.main.anchor).toBe(5)
+    expect(originalView.scrollDOM.scrollTop).toBe(12)
+    act(() => {
+      undo(originalView)
+    })
+    expect(originalView.state.doc.toString()).toBe('const n = 1')
   })
 
   it('indents and unindents JavaScript with Tab and Shift+Tab', () => {

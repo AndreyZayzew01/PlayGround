@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import {
   collectSyntaxDiagnostics,
   diagnosticsChangedEffect,
+  editorThemeExtension,
   editorExtensions,
   isValidDiagnosticRange,
 } from './editorExtensions.js'
@@ -23,11 +24,19 @@ export function CodeEditor({
   onFormat,
   onRun,
   onBlur = noop,
+  resolvedTheme = 'dark',
 }) {
   const containerRef = useRef(null)
   const viewRef = useRef(null)
   const externalUpdateRef = useRef(false)
-  const initialSettingsRef = useRef({ language, sourceId, ariaLabel, value })
+  const themeCompartmentRef = useRef(new Compartment())
+  const initialSettingsRef = useRef({
+    language,
+    sourceId,
+    ariaLabel,
+    value,
+    resolvedTheme,
+  })
   const callbacksRef = useRef({
     onChange,
     onDiagnosticsChange,
@@ -64,16 +73,22 @@ export function CodeEditor({
       sourceId: initialSourceId,
       ariaLabel: initialAriaLabel,
       value: initialValue,
+      resolvedTheme: initialResolvedTheme,
     } = initialSettingsRef.current
     const state = EditorState.create({
       doc: initialValue,
-      extensions: editorExtensions(
-        initialLanguage,
-        callbacksRef,
-        externalUpdateRef,
-        initialSourceId,
-        initialAriaLabel,
-      ),
+      extensions: [
+        ...editorExtensions(
+          initialLanguage,
+          callbacksRef,
+          externalUpdateRef,
+          initialSourceId,
+          initialAriaLabel,
+        ),
+        themeCompartmentRef.current.of(
+          editorThemeExtension(initialResolvedTheme),
+        ),
+      ],
     })
     const view = new EditorView({ state, parent: containerRef.current })
     viewRef.current = view
@@ -96,6 +111,17 @@ export function CodeEditor({
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
     externalUpdateRef.current = false
   }, [value])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+
+    view.dispatch({
+      effects: themeCompartmentRef.current.reconfigure(
+        editorThemeExtension(resolvedTheme),
+      ),
+    })
+  }, [resolvedTheme])
 
   useEffect(() => {
     if (viewRef.current) viewRef.current.dispatch({ effects: diagnosticsChangedEffect.of(null) })

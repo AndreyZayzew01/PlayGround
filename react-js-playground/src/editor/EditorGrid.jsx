@@ -32,6 +32,7 @@ export function EditorGrid({
   onEditorWidthsChange,
   workspaceMode,
   labels,
+  resolvedTheme,
 }) {
   const tabRefs = useRef([])
   const javascriptOnly = workspaceMode === WORKSPACE_MODE_JAVASCRIPT
@@ -97,6 +98,7 @@ export function EditorGrid({
           onFormat={onFormat}
           onRun={onRun}
           onBlur={onEditorBlur}
+          resolvedTheme={resolvedTheme}
         />
       </section>
     )

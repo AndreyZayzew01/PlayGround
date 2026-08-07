@@ -1,8 +1,10 @@
 import { CompletionContext } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { describe, expect, it, vi } from 'vitest'
 import {
   collectSyntaxDiagnostics,
+  editorThemeExtension,
   editorExtensions,
   isValidDiagnosticRange,
 } from './editorExtensions.js'
@@ -45,6 +47,14 @@ function completionLabels(language, source) {
 }
 
 describe('editorExtensions', () => {
+  it.each(['light', 'dark'])('creates a %s editor theme', (theme) => {
+    const state = EditorState.create({
+      extensions: [editorThemeExtension(theme)],
+    })
+
+    expect(state.facet(EditorView.darkTheme)).toBe(theme === 'dark')
+  })
+
   it('wires JavaScript member completions into the editor language data', async () => {
     await expect(completionLabels('javascript', 'const array = []\narray.leng'))
       .resolves.toContain('length')

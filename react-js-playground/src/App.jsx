@@ -99,7 +99,7 @@ function combinePreviewErrorName(name, message) {
 }
 
 function App() {
-  const { themeMode, setThemeMode } = useTheme()
+  const { themeMode, resolvedTheme, setThemeMode } = useTheme()
   const [initialLoad] = useState(() =>
     loadProject(window.localStorage, navigator.language))
   const [project, setProject] = useState(initialLoad.project)
@@ -517,6 +517,7 @@ function App() {
             onDiagnosticsChange={reactWorkspace.onDiagnosticsChange}
             onOpenDiagnostic={reactWorkspace.handleOpenDiagnostic}
             onPreviewEvent={reactWorkspace.handlePreviewEvent}
+            resolvedTheme={resolvedTheme}
           />
         ) : (
           <>
@@ -560,6 +561,7 @@ function App() {
               }),
             },
           }}
+          resolvedTheme={resolvedTheme}
         />
         <div
           className="workspace-separator"
