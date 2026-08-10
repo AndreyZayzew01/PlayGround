@@ -21,6 +21,7 @@ export function Toolbar({
   onAutoRunChange,
   onAutoFormatChange,
   onThemeModeChange,
+  onExport,
   onWorkspaceModeChange,
 }) {
   return (
@@ -50,6 +51,7 @@ export function Toolbar({
         onAutoRunChange={onAutoRunChange}
         onAutoFormatChange={onAutoFormatChange}
         onThemeModeChange={onThemeModeChange}
+        onExport={onExport}
         onReset={onReset}
       />
       <button className="app-toolbar__run" type="button" onClick={onRun}>

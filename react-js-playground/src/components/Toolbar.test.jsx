@@ -14,6 +14,7 @@ describe('Toolbar', () => {
     const onAutoRunChange = vi.fn()
     const onAutoFormatChange = vi.fn()
     const onThemeModeChange = vi.fn()
+    const onExport = vi.fn()
 
     render(
       <Toolbar
@@ -30,6 +31,7 @@ describe('Toolbar', () => {
         onAutoRunChange={onAutoRunChange}
         onAutoFormatChange={onAutoFormatChange}
         onThemeModeChange={onThemeModeChange}
+        onExport={onExport}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -46,6 +48,8 @@ describe('Toolbar', () => {
     await user.selectOptions(screen.getByLabelText(t('ru', 'settings.theme')), 'dark')
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoRun')))
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoFormat')))
+    await user.click(screen.getByRole('button', { name: t('ru', 'export.downloadProject') }))
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.reset') }))
 
     expect(onRun).toHaveBeenCalledOnce()
@@ -55,6 +59,7 @@ describe('Toolbar', () => {
     expect(onAutoRunChange).toHaveBeenCalledWith(false)
     expect(onAutoFormatChange).toHaveBeenCalledWith(true)
     expect(onThemeModeChange).toHaveBeenCalledWith('dark')
+    expect(onExport).toHaveBeenCalledOnce()
   })
 
   it('localizes the saving status in English', () => {
@@ -73,6 +78,7 @@ describe('Toolbar', () => {
         onAutoRunChange={vi.fn()}
         onAutoFormatChange={vi.fn()}
         onThemeModeChange={vi.fn()}
+        onExport={vi.fn()}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -97,6 +103,7 @@ describe('Toolbar', () => {
       onAutoRunChange: vi.fn(),
       onAutoFormatChange: vi.fn(),
       onThemeModeChange: vi.fn(),
+      onExport: vi.fn(),
       onWorkspaceModeChange,
     }
     const { rerender } = render(

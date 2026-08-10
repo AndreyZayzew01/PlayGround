@@ -14,6 +14,7 @@ function renderSettings(overrides = {}) {
     onAutoRunChange: vi.fn(),
     onAutoFormatChange: vi.fn(),
     onThemeModeChange: vi.fn(),
+    onExport: vi.fn(),
     onReset: vi.fn(),
     ...overrides,
   }
@@ -66,6 +67,23 @@ describe('SettingsPopover', () => {
 
     await user.click(settingsButton)
     await user.click(document.body)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(settingsButton).toHaveFocus()
+  })
+
+  it('exports the current project and closes the popover', async () => {
+    const user = userEvent.setup()
+    const props = renderSettings({ language: 'ru' })
+    const settingsButton = screen.getByRole('button', {
+      name: t('ru', 'toolbar.settings'),
+    })
+
+    await user.click(settingsButton)
+    await user.click(screen.getByRole('button', {
+      name: t('ru', 'export.downloadProject'),
+    }))
+
+    expect(props.onExport).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(settingsButton).toHaveFocus()
   })

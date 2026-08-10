@@ -4,6 +4,11 @@ import { Toolbar } from './components/Toolbar.jsx'
 import { dedupeDiagnostics } from './diagnostics/diagnostics.js'
 import { formatSource } from './editor/formatSource.js'
 import { EditorGrid } from './editor/EditorGrid.jsx'
+import { downloadProjectArchive } from './export/projectArchive.js'
+import {
+  buildProjectExportFiles,
+  getProjectArchiveName,
+} from './export/projectExport.js'
 import { t } from './i18n/i18n.js'
 import { ResizablePanelGroup } from './layout/ResizablePanelGroup.jsx'
 import {
@@ -370,6 +375,20 @@ function App() {
     setReveal(null)
   }, [reactWorkspace, updateProject])
 
+  const handleExport = useCallback(() => {
+    try {
+      const current = projectRef.current
+      const files = buildProjectExportFiles(current, current.workspaceMode)
+      downloadProjectArchive(
+        files,
+        getProjectArchiveName(current.workspaceMode),
+      )
+      setNotice(null)
+    } catch {
+      setNotice('notice.exportFailed')
+    }
+  }, [])
+
   const handleOpenDiagnostic = useCallback((diagnostic) => {
     if (!editorLanguages.includes(diagnostic.source)) return
     updateProject((current) => ({
@@ -482,6 +501,7 @@ function App() {
             )
           }}
           onReset={handleReset}
+          onExport={handleExport}
           onWorkspaceModeChange={handleWorkspaceModeChange}
           onLanguageChange={(language) => {
             updateProject((current) => ({ ...current, language }))
