@@ -150,8 +150,8 @@ export function ReactWorkspace({
                 value={content}
                 diagnostics={fileDiagnostics}
                 reveal={reveal}
-                onChange={(path, nextContent) => {
-                  const result = updateFileContent(project, path, nextContent)
+                onChange={(nextContent) => {
+                  const result = updateFileContent(project, activeFile, nextContent)
                   if (result.ok) onProjectChange(result.project)
                 }}
                 onDiagnosticsChange={onDiagnosticsChange}
