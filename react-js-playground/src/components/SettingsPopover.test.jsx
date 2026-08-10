@@ -15,6 +15,7 @@ function renderSettings(overrides = {}) {
     onAutoFormatChange: vi.fn(),
     onThemeModeChange: vi.fn(),
     onExport: vi.fn(),
+    onImportFile: vi.fn(),
     onReset: vi.fn(),
     ...overrides,
   }
@@ -84,6 +85,27 @@ describe('SettingsPopover', () => {
     }))
 
     expect(props.onExport).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(settingsButton).toHaveFocus()
+  })
+
+  it('accepts a ZIP file for import and closes the popover', async () => {
+    const user = userEvent.setup()
+    const props = renderSettings({ language: 'ru' })
+    const settingsButton = screen.getByRole('button', {
+      name: t('ru', 'toolbar.settings'),
+    })
+    await user.click(settingsButton)
+    const input = document.querySelector('input[type="file"]')
+    const file = new File(['zip'], 'project.zip', { type: 'application/zip' })
+
+    expect(screen.getByRole('button', {
+      name: t('ru', 'import.uploadProject'),
+    })).toBeInTheDocument()
+    expect(input).toHaveAttribute('accept', '.zip,application/zip')
+    await user.upload(input, file)
+
+    expect(props.onImportFile).toHaveBeenCalledWith(file)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(settingsButton).toHaveFocus()
   })

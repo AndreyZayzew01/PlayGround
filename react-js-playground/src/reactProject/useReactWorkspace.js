@@ -180,17 +180,22 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     if (autoFormat) void formatFile(path, { silent: true })
   }, [autoFormat, formatFile])
 
-  const reset = useCallback(() => {
+  const clearExecution = useCallback(() => {
     compilerGenerationRef.current += 1
     cancelPendingAutoRun()
-    handleProjectChange(createDefaultReactProject())
+    activeRunRef.current = null
     setRun(null)
     setLogs([])
     setStaticDiagnostics({})
     setCompileDiagnostics([])
     setRuntimeDiagnostics([])
     setReveal(null)
-  }, [cancelPendingAutoRun, handleProjectChange])
+  }, [cancelPendingAutoRun])
+
+  const reset = useCallback(() => {
+    clearExecution()
+    handleProjectChange(createDefaultReactProject())
+  }, [clearExecution, handleProjectChange])
 
   return {
     run,
@@ -204,6 +209,7 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     formatFile,
     formatAll,
     handleEditorBlur,
+    clearExecution,
     reset,
     onDiagnosticsChange: handleDiagnosticsChange,
   }

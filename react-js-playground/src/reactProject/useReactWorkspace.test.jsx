@@ -95,6 +95,36 @@ describe('useReactWorkspace', () => {
     ])
   })
 
+  it('clears the previous React execution before replacing the project', async () => {
+    compileReactProject.mockResolvedValue(compiled)
+    const { result } = renderHook(() => useHarness())
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+    const successfulRun = result.current.workspace.run
+    act(() => {
+      result.current.workspace.handlePreviewEvent({
+        type: 'console',
+        runId: successfulRun.runId,
+        token: successfulRun.token,
+        generation: successfulRun.generation,
+        level: 'log',
+        args: ['old project'],
+      })
+      result.current.workspace.onDiagnosticsChange('src/App.jsx', [{
+        code: 'react.syntax',
+        source: 'src/App.jsx',
+        message: 'Old diagnostic',
+      }])
+      result.current.workspace.clearExecution()
+    })
+
+    expect(result.current.workspace.run).toBeNull()
+    expect(result.current.workspace.logs).toEqual([])
+    expect(result.current.workspace.diagnostics).toEqual([])
+  })
+
   it('formats every supported React file without replacing a changed file', async () => {
     const { result } = renderHook(() => useHarness())
     await act(async () => {
