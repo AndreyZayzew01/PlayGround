@@ -10,6 +10,7 @@ export function SettingsPopover({
   onAutoRunChange,
   onAutoFormatChange,
   onThemeModeChange,
+  onExport,
   onReset,
 }) {
   const [open, setOpen] = useState(false)
@@ -51,6 +52,11 @@ export function SettingsPopover({
 
   function handleReset() {
     onReset()
+    closePopover()
+  }
+
+  function handleExport() {
+    onExport()
     closePopover()
   }
 
@@ -121,6 +127,10 @@ export function SettingsPopover({
             />
             {t(language, 'toolbar.autoFormat')}
           </label>
+
+          <button type="button" onClick={handleExport}>
+            {t(language, 'export.downloadProject')}
+          </button>
 
           <button type="button" onClick={handleReset}>
             {t(language, 'toolbar.reset')}

@@ -1232,6 +1232,47 @@ describe('App orchestration', () => {
     expect(document.documentElement.dataset.theme).toBe('light')
   })
 
+  it('downloads the current workspace from Settings', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ workspaceMode: 'web' })
+    const createObjectURL = vi.fn(() => 'blob:project-export')
+    const revokeObjectURL = vi.fn()
+    Object.defineProperties(URL, {
+      createObjectURL: { configurable: true, value: createObjectURL },
+      revokeObjectURL: { configurable: true, value: revokeObjectURL },
+    })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {})
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    await user.click(screen.getByRole('button', { name: 'Download project' }))
+
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:project-export')
+    expect(document.querySelector('a[download]')).toBeNull()
+  })
+
+  it('shows a localized notice when project download fails', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ language: 'ru' })
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => {
+        throw new Error('Download unavailable')
+      }),
+    })
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    await user.click(screen.getByRole('button', { name: 'Скачать проект' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('ru', 'notice.exportFailed'),
+    )
+  })
+
   it('uses the localized fullscreen close label', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     seedProject({ language: 'ru' })

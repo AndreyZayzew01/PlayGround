@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { EditorView } from '@codemirror/view'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -96,6 +97,37 @@ describe('ReactWorkspace', () => {
     fireEvent.doubleClick(rowsHandle)
     expect(onProjectChange).toHaveBeenLastCalledWith(expect.objectContaining({
       splitRatio: 58,
+    }))
+  })
+
+  it('updates the active virtual file when JSX changes in the editor', () => {
+    const onProjectChange = vi.fn()
+    const project = {
+      ...createDefaultReactProject(),
+      activeFile: 'src/App.jsx',
+      openFiles: ['src/App.jsx'],
+    }
+    render(<ReactWorkspace {...createProps({ project, onProjectChange })} />)
+    const editor = EditorView.findFromDOM(
+      screen.getByLabelText('src/App.jsx code editor'),
+    )
+
+    act(() => {
+      editor.dispatch({
+        changes: {
+          from: 0,
+          to: editor.state.doc.length,
+          insert: 'export default function App() { return <h1>Changed</h1> }',
+        },
+      })
+    })
+
+    expect(onProjectChange).toHaveBeenCalledWith(expect.objectContaining({
+      files: expect.objectContaining({
+        'src/App.jsx': expect.objectContaining({
+          content: 'export default function App() { return <h1>Changed</h1> }',
+        }),
+      }),
     }))
   })
 
