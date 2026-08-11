@@ -89,16 +89,29 @@ export function OutputPanel({
   diagnostics,
   result,
   visibleTabs = allTabs,
+  errorActivationKey = null,
   onOpenDiagnostic,
 }) {
   const [activeTab, setActiveTab] = useState('console')
+  const [dismissedErrorActivationKey, setDismissedErrorActivationKey] = useState(null)
   const tabRefs = useRef([])
   const tabs = allTabs.filter((tab) => visibleTabs.includes(tab))
-  const selectedTab = tabs.includes(activeTab) ? activeTab : tabs[0] ?? null
+  const shouldActivateErrors = Boolean(
+    errorActivationKey &&
+    errorActivationKey !== dismissedErrorActivationKey &&
+    tabs.includes('errors'),
+  )
+  const selectedTab = shouldActivateErrors
+    ? 'errors'
+    : tabs.includes(activeTab) ? activeTab : tabs[0] ?? null
   const labels = {
     console: t(language, 'output.console'),
     errors: t(language, 'output.errors'),
     result: t(language, 'output.result'),
+  }
+  function selectTab(tab) {
+    setDismissedErrorActivationKey(errorActivationKey)
+    setActiveTab(tab)
   }
 
   function handleTabKeyDown(event, currentIndex) {
@@ -110,7 +123,7 @@ export function OutputPanel({
     if (nextIndex === null) return
 
     event.preventDefault()
-    setActiveTab(tabs[nextIndex])
+    selectTab(tabs[nextIndex])
     tabRefs.current[nextIndex]?.focus()
   }
 
@@ -129,7 +142,7 @@ export function OutputPanel({
             aria-selected={selectedTab === tab}
             aria-controls={`output-panel-${tab}`}
             tabIndex={selectedTab === tab ? 0 : -1}
-            onClick={() => setActiveTab(tab)}
+            onClick={() => selectTab(tab)}
             onKeyDown={(event) => handleTabKeyDown(event, index)}
           >
             {labels[tab]}

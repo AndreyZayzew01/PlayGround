@@ -14,6 +14,8 @@ function createProps(overrides = {}) {
     reveal: null,
     logs: [],
     run: null,
+    successfulRun: null,
+    previewError: null,
     onProjectChange: vi.fn(),
     onRun: vi.fn(),
     onFormatFile: vi.fn(),
@@ -129,6 +131,33 @@ describe('ReactWorkspace', () => {
         }),
       }),
     }))
+  })
+
+  it('shows a detailed preview error and opens its source in the editor', async () => {
+    const user = userEvent.setup()
+    const onOpenDiagnostic = vi.fn()
+    const previewError = {
+      id: 'src/App.jsx|useref is not defined|4|3',
+      source: 'src/App.jsx',
+      line: 4,
+      column: 3,
+      explanation: 'The “useRef” hook is used without importing it from React',
+      suggestion: "Add: import { useRef } from 'react'",
+      message: 'useRef is not defined',
+    }
+    render(<ReactWorkspace {...createProps({
+      diagnostics: [previewError],
+      previewError,
+      onOpenDiagnostic,
+    })} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(previewError.explanation)
+    await user.click(screen.getByRole('button', { name: 'Open in editor' }))
+    expect(onOpenDiagnostic).toHaveBeenCalledWith(previewError)
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Errors/ }))
+        .toHaveAttribute('aria-selected', 'true')
+    })
   })
 
   it('opens and closes the mobile Files drawer with managed focus', async () => {

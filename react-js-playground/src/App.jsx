@@ -574,6 +574,8 @@ function App() {
             reveal={reactWorkspace.reveal}
             logs={reactWorkspace.logs}
             run={reactWorkspace.run}
+            successfulRun={reactWorkspace.successfulRun}
+            previewError={reactWorkspace.previewError}
             onProjectChange={reactWorkspace.handleProjectChange}
             onRun={reactWorkspace.runProject}
             onFormatFile={reactWorkspace.formatFile}

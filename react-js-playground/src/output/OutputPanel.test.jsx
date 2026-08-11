@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { t } from '../i18n/i18n.js'
 import { OutputPanel } from './OutputPanel.jsx'
@@ -16,6 +16,52 @@ const diagnostic = {
 }
 
 describe('OutputPanel', () => {
+  it('automatically opens the errors tab when a new diagnostic appears', async () => {
+    const props = {
+      language: 'en',
+      groupLabel: 'Output',
+      logs: [],
+      result: null,
+      onOpenDiagnostic: vi.fn(),
+    }
+    const view = render(
+      <OutputPanel {...props} diagnostics={[]} errorActivationKey={null} />,
+    )
+
+    expect(screen.getByRole('tab', { name: 'Console' }))
+      .toHaveAttribute('aria-selected', 'true')
+    view.rerender(
+      <OutputPanel
+        {...props}
+        diagnostics={[diagnostic]}
+        errorActivationKey={diagnostic.id}
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Errors/ }))
+        .toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
+  it('does not interrupt the console for diagnostics without an activation request', async () => {
+    const props = {
+      language: 'en',
+      groupLabel: 'Output',
+      logs: [],
+      result: null,
+      onOpenDiagnostic: vi.fn(),
+    }
+    const view = render(<OutputPanel {...props} diagnostics={[]} />)
+
+    view.rerender(<OutputPanel {...props} diagnostics={[diagnostic]} />)
+
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Console' }))
+        .toHaveAttribute('aria-selected', 'true')
+    })
+  })
+
   it('opens a diagnostic and shows its explanation, original error, and repeat count', async () => {
     const user = userEvent.setup()
     const onOpenDiagnostic = vi.fn()

@@ -44,10 +44,17 @@ function createReactPreviewBridge() {
   }
 }
 
-export function ReactPreviewPane({ run, onEvent, hidden = false, labels }) {
+function sameRun(left, right) {
+  return Boolean(
+    left && right &&
+    left.runId === right.runId &&
+    left.token === right.token &&
+    left.generation === right.generation,
+  )
+}
+
+function RunnerFrame({ run, onEvent, title, hidden }) {
   const [bridge] = useState(createReactPreviewBridge)
-  const [reloadGeneration, setReloadGeneration] = useState(0)
-  const [isSeparateOpen, setIsSeparateOpen] = useState(false)
   const isBridgeReady = useSyncExternalStore(
     bridge.subscribe,
     bridge.getSnapshot,
@@ -70,6 +77,35 @@ export function ReactPreviewPane({ run, onEvent, hidden = false, labels }) {
     })
   }, [bridge, run])
 
+  return isBridgeReady ? (
+    <iframe
+      ref={bindIframe}
+      title={title}
+      aria-hidden={hidden ? 'true' : undefined}
+      className={hidden ? 'react-preview-pane__pending-frame' : undefined}
+      sandbox="allow-scripts"
+      src={`${import.meta.env.BASE_URL}react-runner.html`}
+    />
+  ) : null
+}
+
+export function ReactPreviewPane({
+  run,
+  successfulRun = null,
+  error = null,
+  onEvent,
+  onOpenError = () => {},
+  hidden = false,
+  labels,
+}) {
+  const [reloadGeneration, setReloadGeneration] = useState(0)
+  const [isSeparateOpen, setIsSeparateOpen] = useState(false)
+  const displayedRun = successfulRun ?? run
+  const pendingRun = run && !sameRun(run, displayedRun) ? run : null
+  const location = error?.source
+    ? `${error.source}${error.line ? `:${error.line}${error.column ? `:${error.column}` : ''}` : ''}`
+    : null
+
   return (
     <section
       className={`preview-pane react-preview-pane${isSeparateOpen ? ' preview-pane--fullscreen' : ''}`}
@@ -89,22 +125,55 @@ export function ReactPreviewPane({ run, onEvent, hidden = false, labels }) {
           </button>
         </div>
       </header>
-      {isBridgeReady && (
-        <div key={`${run?.runId ?? 'empty'}-${run?.generation ?? 0}-${reloadGeneration}`} className="preview-pane__frame-generation">
+      <div className="preview-pane__frame-generation">
+        {displayedRun && (
+          <RunnerFrame
+            key={`${displayedRun.runId}-${displayedRun.generation}-${reloadGeneration}`}
+            run={displayedRun}
+            onEvent={onEvent}
+            title={labels.frame}
+            hidden={false}
+          />
+        )}
+        {!displayedRun && (
           <iframe
-            ref={bindIframe}
             title={labels.frame}
             sandbox="allow-scripts"
             src={`${import.meta.env.BASE_URL}react-runner.html`}
           />
-        </div>
-      )}
+        )}
+        {pendingRun && (
+          <RunnerFrame
+            key={`${pendingRun.runId}-${pendingRun.generation}-${reloadGeneration}`}
+            run={pendingRun}
+            onEvent={onEvent}
+            title={labels.pendingFrame}
+            hidden
+          />
+        )}
+        {error && (
+          <div className="react-preview-error" role="alert">
+            <strong>{labels.errorTitle}</strong>
+            <p>{error.explanation}</p>
+            {location && <small>{location}</small>}
+            <code>{error.message}</code>
+            {error.suggestion && (
+              <div className="react-preview-error__suggestion">
+                <span>{labels.suggestionTitle}</span>
+                <code>{error.suggestion}</code>
+              </div>
+            )}
+            <button type="button" onClick={() => onOpenError(error)}>
+              {labels.openError}
+            </button>
+          </div>
+        )}
+      </div>
     </section>
   )
 }
 
-ReactPreviewPane.propTypes = {
-  run: PropTypes.shape({
+const runShape = PropTypes.shape({
     runId: PropTypes.string.isRequired,
     token: PropTypes.string.isRequired,
     generation: PropTypes.number.isRequired,
@@ -112,8 +181,28 @@ ReactPreviewPane.propTypes = {
     modules: PropTypes.object.isRequired,
     css: PropTypes.string.isRequired,
     sources: PropTypes.object.isRequired,
+  })
+
+RunnerFrame.propTypes = {
+  run: runShape.isRequired,
+  onEvent: PropTypes.func.isRequired,
+  title: PropTypes.string.isRequired,
+  hidden: PropTypes.bool.isRequired,
+}
+
+ReactPreviewPane.propTypes = {
+  run: runShape,
+  successfulRun: runShape,
+  error: PropTypes.shape({
+    source: PropTypes.string,
+    line: PropTypes.number,
+    column: PropTypes.number,
+    explanation: PropTypes.string.isRequired,
+    suggestion: PropTypes.string,
+    message: PropTypes.string.isRequired,
   }),
   onEvent: PropTypes.func.isRequired,
+  onOpenError: PropTypes.func,
   hidden: PropTypes.bool,
   labels: PropTypes.shape({
     title: PropTypes.string.isRequired,
@@ -121,5 +210,9 @@ ReactPreviewPane.propTypes = {
     reload: PropTypes.string.isRequired,
     openSeparate: PropTypes.string.isRequired,
     close: PropTypes.string.isRequired,
+    pendingFrame: PropTypes.string.isRequired,
+    errorTitle: PropTypes.string.isRequired,
+    openError: PropTypes.string.isRequired,
+    suggestionTitle: PropTypes.string.isRequired,
   }).isRequired,
 }

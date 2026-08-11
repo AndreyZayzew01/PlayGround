@@ -32,19 +32,27 @@ function normalizeError(error, source) {
   }
 }
 
+function scheduleAfterPaint(targetWindow, callback) {
+  if (typeof targetWindow.requestAnimationFrame === 'function') {
+    let secondFrame = null
+    const firstFrame = targetWindow.requestAnimationFrame(() => {
+      secondFrame = targetWindow.requestAnimationFrame(callback)
+    })
+    return () => {
+      targetWindow.cancelAnimationFrame?.(firstFrame)
+      if (secondFrame !== null) targetWindow.cancelAnimationFrame?.(secondFrame)
+    }
+  }
+
+  const timeout = targetWindow.setTimeout(callback, 0)
+  return () => targetWindow.clearTimeout(timeout)
+}
+
 export function executeReactProject({ descriptor, runtimes, targetDocument, emit }) {
   const cache = new Map()
   let root = null
-  const reactDomClient = {
-    ...runtimes.ReactDOMClient,
-    createRoot(...args) {
-      root = runtimes.ReactDOMClient.createRoot(...args)
-      return root
-    },
-  }
   const runtimeModules = new Map([
     ['react', runtimes.React],
-    ['react-dom/client', reactDomClient],
     ['react/jsx-runtime', runtimes.ReactJsxRuntime],
   ])
   const originalConsole = new Map()
@@ -54,6 +62,8 @@ export function executeReactProject({ descriptor, runtimes, targetDocument, emit
   const style = targetDocument.createElement('style')
   style.textContent = descriptor.css
   let active = true
+  let renderFailed = false
+  let cancelRenderConfirmation = () => {}
 
   targetDocument.head.replaceChildren(style)
   targetDocument.body.replaceChildren(rootElement)
@@ -63,8 +73,36 @@ export function executeReactProject({ descriptor, runtimes, targetDocument, emit
   }
 
   function report(error) {
+    renderFailed = true
     post('runtime-error', normalizeError(error, descriptor.entry))
   }
+
+  const reactDomClient = {
+    ...runtimes.ReactDOMClient,
+    createRoot(container, options = {}) {
+      const originalOnUncaughtError = options.onUncaughtError
+      root = runtimes.ReactDOMClient.createRoot(container, {
+        ...options,
+        onUncaughtError(error, errorInfo) {
+          report(error)
+          originalOnUncaughtError?.(error, errorInfo)
+        },
+      })
+      const mountedRoot = root
+      return {
+        render(...args) {
+          renderFailed = false
+          cancelRenderConfirmation()
+          mountedRoot.render(...args)
+          cancelRenderConfirmation = scheduleAfterPaint(targetWindow, () => {
+            if (!renderFailed) post('render-success')
+          })
+        },
+        unmount: (...args) => mountedRoot.unmount(...args),
+      }
+    },
+  }
+  runtimeModules.set('react-dom/client', reactDomClient)
 
   function load(id) {
     if (runtimeModules.has(id)) return runtimeModules.get(id)
@@ -112,6 +150,7 @@ export function executeReactProject({ descriptor, runtimes, targetDocument, emit
   return () => {
     if (!active) return
     active = false
+    cancelRenderConfirmation()
     targetWindow.removeEventListener?.('error', onError)
     targetWindow.removeEventListener?.('unhandledrejection', onUnhandledRejection)
     for (const [level, original] of originalConsole) console[level] = original
