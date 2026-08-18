@@ -175,6 +175,8 @@ describe('CodeEditor', () => {
     await waitFor(() => {
       expect(completionStatus(view.state)).toBe('active')
       expect(selectedCompletion(view.state)?.label).toBe('input')
+      expect(document.querySelector('.cm-jsx-inline-completion'))
+        .toHaveTextContent('ut />')
     })
 
     fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })

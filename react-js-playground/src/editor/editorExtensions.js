@@ -20,6 +20,7 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { normalizeDiagnostic } from '../diagnostics/diagnostics.js'
 import { javascriptMemberCompletionSource } from './javascriptCompletions.js'
 import { jsxCompletionSource as contextualJsxCompletionSource } from './jsxCompletions.js'
+import { jsxInlineCompletionExtension } from './jsxInlineCompletion.js'
 import { reactCompletionSource } from './reactCompletions.js'
 
 const languageExtensions = {
@@ -163,6 +164,7 @@ export function editorExtensions(
     autocompletion({ interactionDelay: 0 }),
     languageExtensions[language],
     completionExtension(language, callbacksRef),
+    language === 'jsx' ? jsxInlineCompletionExtension : [],
     EditorState.tabSize.of(2),
     EditorView.domEventHandlers({
       blur: () => {
