@@ -70,6 +70,18 @@ describe('editorExtensions', () => {
     await expect(completionLabels('jsx', 'const array = []\narray.leng'))
       .resolves.toEqual(expect.arrayContaining(['length', 'useState']))
   })
+
+  it('provides contextual JSX tag and value completions', async () => {
+    await expect(completionLabels('jsx', 'export default () => <inp'))
+      .resolves.toContain('input')
+    await expect(completionLabels('jsx', 'export default () => <input type="em'))
+      .resolves.toContain('email')
+  })
+
+  it('does not provide JSX tags in the JavaScript editor', async () => {
+    await expect(completionLabels('javascript', 'const value = "<inp"'))
+      .resolves.not.toContain('input')
+  })
 })
 
 describe('isValidDiagnosticRange', () => {
