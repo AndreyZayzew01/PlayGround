@@ -15,6 +15,10 @@ const compiled = {
 }
 
 describe('React runner message protocol', () => {
+  it('allows the runner to confirm a successful React render', () => {
+    expect(REACT_RUNNER_EVENT_TYPES).toContain('render-success')
+  })
+
   it('creates a descriptor containing only compiled project data and run identity', () => {
     expect(createReactRunDescriptor(compiled, identity, 3)).toEqual({
       channel: 'react-playground',

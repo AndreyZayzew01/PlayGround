@@ -95,6 +95,130 @@ describe('useReactWorkspace', () => {
     ])
   })
 
+  it('replaces an earlier runtime error with the latest compilation error', async () => {
+    compileReactProject.mockResolvedValueOnce(compiled).mockResolvedValueOnce({
+      ok: false,
+      diagnostics: [{
+        code: 'react.syntax',
+        source: 'src/App.jsx',
+        message: 'Unexpected token',
+      }],
+    })
+    const { result } = renderHook(() => useHarness())
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+    const failedRuntimeRun = result.current.workspace.run
+    act(() => {
+      result.current.workspace.handlePreviewEvent({
+        type: 'runtime-error',
+        runId: failedRuntimeRun.runId,
+        token: failedRuntimeRun.token,
+        generation: failedRuntimeRun.generation,
+        message: 'useRef is not defined',
+      })
+    })
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+
+    expect(result.current.workspace.diagnostics).toHaveLength(1)
+    expect(result.current.workspace.previewError).toEqual(expect.objectContaining({
+      message: 'Unexpected token',
+    }))
+  })
+
+  it('clears the previous React execution before replacing the project', async () => {
+    compileReactProject.mockResolvedValue(compiled)
+    const { result } = renderHook(() => useHarness())
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+    const successfulRun = result.current.workspace.run
+    act(() => {
+      result.current.workspace.handlePreviewEvent({
+        type: 'console',
+        runId: successfulRun.runId,
+        token: successfulRun.token,
+        generation: successfulRun.generation,
+        level: 'log',
+        args: ['old project'],
+      })
+      result.current.workspace.onDiagnosticsChange('src/App.jsx', [{
+        code: 'react.syntax',
+        source: 'src/App.jsx',
+        message: 'Old diagnostic',
+      }])
+      result.current.workspace.clearExecution()
+    })
+
+    expect(result.current.workspace.run).toBeNull()
+    expect(result.current.workspace.logs).toEqual([])
+    expect(result.current.workspace.diagnostics).toEqual([])
+  })
+
+  it('keeps the last successful run when the next render fails', async () => {
+    compileReactProject.mockResolvedValue(compiled)
+    const reactProject = createDefaultReactProject()
+    reactProject.activeFile = 'src/App.jsx'
+    reactProject.files['src/App.jsx'].content = `export default function App() {
+  useRef(() => {})
+  return <h1>Start</h1>
+}`
+    const { result } = renderHook(() => useHarness({ reactProject }))
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+    const successfulRun = result.current.workspace.run
+    act(() => {
+      result.current.workspace.handlePreviewEvent({
+        type: 'render-success',
+        runId: successfulRun.runId,
+        token: successfulRun.token,
+        generation: successfulRun.generation,
+      })
+    })
+
+    await act(async () => {
+      await result.current.workspace.runProject()
+    })
+    const failedRun = result.current.workspace.run
+    act(() => {
+      result.current.workspace.handlePreviewEvent({
+        type: 'runtime-error',
+        runId: failedRun.runId,
+        token: failedRun.token,
+        generation: failedRun.generation,
+        message: 'useRef is not defined',
+        stack: 'ReferenceError: useRef is not defined\n at App (src/App.jsx:4:3)',
+      })
+    })
+
+    expect(result.current.workspace.successfulRun).toBe(successfulRun)
+    expect(result.current.workspace.previewError).toEqual(expect.objectContaining({
+      source: 'src/App.jsx',
+      line: 2,
+      column: 3,
+      explanation: 'The “useRef” hook is used without importing it from React',
+      suggestion: "Add: import { useRef } from 'react'",
+    }))
+    act(() => {
+      result.current.workspace.handleOpenDiagnostic(
+        result.current.workspace.previewError,
+      )
+    })
+    expect(result.current.project.reactProject.activeFile).toBe('src/App.jsx')
+    expect(result.current.workspace.reveal).toMatchObject({
+      source: 'src/App.jsx',
+      from: 34,
+      to: 40,
+    })
+  })
+
   it('formats every supported React file without replacing a changed file', async () => {
     const { result } = renderHook(() => useHarness())
     await act(async () => {

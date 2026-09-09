@@ -957,11 +957,70 @@
 }
 
 .preview-pane__frame-generation {
+  position: relative;
+  display: grid;
   min-height: 0;
   margin: 8px;
   overflow: hidden;
   border-radius: var(--radius-small);
   background: var(--preview-canvas);
+}
+
+.preview-pane__frame-generation > iframe {
+  grid-area: 1 / 1;
+}
+
+.react-preview-pane__pending-frame {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.react-preview-error {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 8px;
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--error-border-strong);
+  border-radius: var(--radius-small);
+  color: var(--error-text);
+  background: color-mix(in srgb, var(--surface-panel) 96%, transparent);
+  box-shadow: var(--shadow-panel);
+}
+
+.react-preview-error p,
+.react-preview-error code {
+  margin: 0;
+}
+
+.react-preview-error > small {
+  color: var(--text-secondary);
+}
+
+.react-preview-error > code,
+.react-preview-error__suggestion {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-input);
+}
+
+.react-preview-error__suggestion {
+  display: grid;
+  gap: 5px;
+}
+
+.react-preview-error__suggestion span {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.react-preview-error button {
+  justify-self: start;
 }
 
 .preview-pane iframe {

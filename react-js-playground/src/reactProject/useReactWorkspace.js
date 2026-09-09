@@ -6,12 +6,14 @@ import { createReactRunDescriptor } from '../reactRunner/reactMessageProtocol.js
 import { createDefaultReactProject } from './reactProjectModel.js'
 import { compileReactProject } from './compileReactProject.js'
 import { openFile } from './virtualFileSystem.js'
+import { createReactRuntimeDiagnostic } from './reactRuntimeDiagnostic.js'
 
 const isRange = (diagnostic) =>
   Number.isInteger(diagnostic.from) && Number.isInteger(diagnostic.to)
 
 export function useReactWorkspace({ project, updateProject, language, autoRun, autoFormat }) {
   const [run, setRun] = useState(null)
+  const [successfulRun, setSuccessfulRun] = useState(null)
   const [logs, setLogs] = useState([])
   const [staticDiagnostics, setStaticDiagnostics] = useState({})
   const [compileDiagnostics, setCompileDiagnostics] = useState([])
@@ -32,6 +34,14 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     ...compileDiagnostics,
     ...runtimeDiagnostics,
   ], language), [compileDiagnostics, language, runtimeDiagnostics, staticDiagnostics])
+  const previewError = useMemo(() => dedupeDiagnostics([
+    ...compileDiagnostics,
+    ...runtimeDiagnostics,
+  ], language).find(({ severity }) => severity === 'error') ?? null, [
+    compileDiagnostics,
+    language,
+    runtimeDiagnostics,
+  ])
 
   const cancelPendingAutoRun = useCallback(() => {
     if (pendingAutoRunRef.current === null) return
@@ -64,6 +74,8 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     if (generation !== compilerGenerationRef.current) return
     if (!compiled.ok) {
       setCompileDiagnostics(compiled.diagnostics ?? [])
+      setRuntimeDiagnostics([])
+      setReveal(null)
       return
     }
 
@@ -94,18 +106,26 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     const activeRun = activeRunRef.current
     if (!activeRun || event.runId !== activeRun.runId || event.token !== activeRun.token ||
       event.generation !== activeRun.generation) return
+    if (event.type === 'render-success') {
+      setSuccessfulRun(activeRun)
+      return
+    }
     if (event.type === 'console') {
       setLogs((current) => [...current, event])
       return
     }
     if (event.type === 'runtime-error' || event.type === 'unhandled-rejection') {
-      setRuntimeDiagnostics((current) => [...current, {
+      const diagnostic = createReactRuntimeDiagnostic(
+        {
         ...event,
         code: event.code || 'react.runnerFailure',
         source: event.source || projectRef.current.reactProject?.activeFile || 'runtime',
         severity: event.severity || 'error',
         message: event.message || 'React runner failed',
-      }])
+        },
+        projectRef.current.reactProject,
+      )
+      setRuntimeDiagnostics((current) => [...current, diagnostic])
     }
   }, [])
 
@@ -180,22 +200,30 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     if (autoFormat) void formatFile(path, { silent: true })
   }, [autoFormat, formatFile])
 
-  const reset = useCallback(() => {
+  const clearExecution = useCallback(() => {
     compilerGenerationRef.current += 1
     cancelPendingAutoRun()
-    handleProjectChange(createDefaultReactProject())
+    activeRunRef.current = null
     setRun(null)
+    setSuccessfulRun(null)
     setLogs([])
     setStaticDiagnostics({})
     setCompileDiagnostics([])
     setRuntimeDiagnostics([])
     setReveal(null)
-  }, [cancelPendingAutoRun, handleProjectChange])
+  }, [cancelPendingAutoRun])
+
+  const reset = useCallback(() => {
+    clearExecution()
+    handleProjectChange(createDefaultReactProject())
+  }, [clearExecution, handleProjectChange])
 
   return {
     run,
+    successfulRun,
     logs,
     diagnostics,
+    previewError,
     reveal,
     runProject,
     handleProjectChange,
@@ -204,6 +232,7 @@ export function useReactWorkspace({ project, updateProject, language, autoRun, a
     formatFile,
     formatAll,
     handleEditorBlur,
+    clearExecution,
     reset,
     onDiagnosticsChange: handleDiagnosticsChange,
   }

@@ -1,5 +1,9 @@
 import { css } from '@codemirror/lang-css'
-import { completionStatus } from '@codemirror/autocomplete'
+import {
+  acceptCompletion,
+  autocompletion,
+  completionStatus,
+} from '@codemirror/autocomplete'
 import { indentWithTab, temporarilySetTabFocusMode } from '@codemirror/commands'
 import { html } from '@codemirror/lang-html'
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript'
@@ -15,6 +19,8 @@ import { basicSetup } from 'codemirror'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { normalizeDiagnostic } from '../diagnostics/diagnostics.js'
 import { javascriptMemberCompletionSource } from './javascriptCompletions.js'
+import { jsxCompletionSource as contextualJsxCompletionSource } from './jsxCompletions.js'
+import { jsxInlineCompletionExtension } from './jsxInlineCompletion.js'
 import { reactCompletionSource } from './reactCompletions.js'
 
 const languageExtensions = {
@@ -24,27 +30,41 @@ const languageExtensions = {
   jsx: javascript({ jsx: true }),
 }
 
-function jsxCompletionSource(context) {
-  const memberCompletion = javascriptMemberCompletionSource(context)
-  const reactCompletion = reactCompletionSource(context)
+function jsxCompletionSource(callbacksRef) {
+  return (context) => {
+    const jsxCompletion = contextualJsxCompletionSource(
+      context,
+      callbacksRef.current.interfaceLanguage,
+    )
 
-  if (!memberCompletion) return reactCompletion
+    if (jsxCompletion) return jsxCompletion
 
-  return {
-    ...memberCompletion,
-    options: [...memberCompletion.options, ...reactCompletion.options],
+    const memberCompletion = javascriptMemberCompletionSource(context)
+    const reactCompletion = reactCompletionSource(context)
+
+    if (!memberCompletion) return reactCompletion
+
+    return {
+      ...memberCompletion,
+      options: [...memberCompletion.options, ...reactCompletion.options],
+    }
   }
 }
 
-const completionExtensions = {
-  html: [],
-  css: [],
-  javascript: javascriptLanguage.data.of({
-    autocomplete: javascriptMemberCompletionSource,
-  }),
-  jsx: javascriptLanguage.data.of({
-    autocomplete: jsxCompletionSource,
-  }),
+function completionExtension(language, callbacksRef) {
+  if (language === 'javascript') {
+    return javascriptLanguage.data.of({
+      autocomplete: javascriptMemberCompletionSource,
+    })
+  }
+
+  if (language === 'jsx') {
+    return javascriptLanguage.data.of({
+      autocomplete: jsxCompletionSource(callbacksRef),
+    })
+  }
+
+  return []
 }
 
 export const diagnosticsChangedEffect = StateEffect.define()
@@ -141,8 +161,10 @@ export function editorExtensions(
 ) {
   return [
     basicSetup,
+    autocompletion({ interactionDelay: 0 }),
     languageExtensions[language],
-    completionExtensions[language],
+    completionExtension(language, callbacksRef),
+    language === 'jsx' ? jsxInlineCompletionExtension : [],
     EditorState.tabSize.of(2),
     EditorView.domEventHandlers({
       blur: () => {
@@ -170,6 +192,12 @@ export function editorExtensions(
       }
     }),
     Prec.highest(keymap.of([
+      {
+        key: 'Tab',
+        run: (view) => completionStatus(view.state) === 'active'
+          ? acceptCompletion(view)
+          : false,
+      },
       indentWithTab,
       {
         key: 'Escape',

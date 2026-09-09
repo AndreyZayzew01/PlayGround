@@ -3,6 +3,10 @@ import {
   WORKSPACE_MODE_REACT,
   WORKSPACE_MODE_WEB,
 } from '../project/workspaceMode.js'
+import {
+  createProjectManifest,
+  PROJECT_MANIFEST_FILE,
+} from '../projectTransfer/projectManifest.js'
 
 const REACT_PACKAGE = {
   name: 'playground-react-project',
@@ -75,6 +79,7 @@ function buildReactFiles(reactProject) {
 
   return {
     ...sourceFiles,
+    [PROJECT_MANIFEST_FILE]: createProjectManifest(WORKSPACE_MODE_REACT),
     'index.html': REACT_INDEX,
     'package.json': `${JSON.stringify(REACT_PACKAGE, null, 2)}\n`,
     'vite.config.js': VITE_CONFIG,
@@ -85,6 +90,7 @@ export function buildProjectExportFiles(project, workspaceMode) {
   switch (workspaceMode) {
     case WORKSPACE_MODE_WEB:
       return {
+        [PROJECT_MANIFEST_FILE]: createProjectManifest(WORKSPACE_MODE_WEB),
         'index.html': buildHtmlDocument({
           body: project.html,
           includeStyles: true,
@@ -94,6 +100,7 @@ export function buildProjectExportFiles(project, workspaceMode) {
       }
     case WORKSPACE_MODE_JAVASCRIPT:
       return {
+        [PROJECT_MANIFEST_FILE]: createProjectManifest(WORKSPACE_MODE_JAVASCRIPT),
         'index.html': buildHtmlDocument({}),
         'script.js': project.javascript,
       }

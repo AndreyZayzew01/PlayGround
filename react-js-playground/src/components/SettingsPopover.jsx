@@ -11,11 +11,13 @@ export function SettingsPopover({
   onAutoFormatChange,
   onThemeModeChange,
   onExport,
+  onImportFile,
   onReset,
 }) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
+  const fileInputRef = useRef(null)
   const panelId = useId()
 
   const closePopover = useCallback(() => {
@@ -57,6 +59,14 @@ export function SettingsPopover({
 
   function handleExport() {
     onExport()
+    closePopover()
+  }
+
+  function handleImportChange(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    onImportFile(file)
     closePopover()
   }
 
@@ -130,6 +140,17 @@ export function SettingsPopover({
 
           <button type="button" onClick={handleExport}>
             {t(language, 'export.downloadProject')}
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            onChange={handleImportChange}
+          />
+          <button type="button" onClick={() => fileInputRef.current?.click()}>
+            {t(language, 'import.uploadProject')}
           </button>
 
           <button type="button" onClick={handleReset}>

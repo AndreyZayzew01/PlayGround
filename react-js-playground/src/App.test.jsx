@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.jsx'
 import * as FormatSourceModule from './editor/formatSource.js'
+import { createProjectArchive } from './export/projectArchive.js'
+import { buildProjectExportFiles } from './export/projectExport.js'
 import { t } from './i18n/i18n.js'
 import { createDefaultProject } from './project/defaultProject.js'
 import { STORAGE_KEY } from './project/projectStorage.js'
@@ -1271,6 +1273,157 @@ describe('App orchestration', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       t('ru', 'notice.exportFailed'),
     )
+  })
+
+  it('confirms and imports a Web ZIP while preserving interface settings', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const current = seedProject({
+      language: 'ru',
+      autoRun: false,
+      autoFormat: true,
+      html: '<main>Старый проект</main>',
+    })
+    const files = buildProjectExportFiles({
+      ...current,
+      html: '<main>Импортирован</main>',
+      css: 'main { color: tomato; }',
+      javascript: "console.log('imported')",
+    }, 'web')
+    const bytes = createProjectArchive(files)
+    const file = new File([bytes], 'playground-web.zip', {
+      type: 'application/zip',
+    })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: vi.fn(async () => bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      )),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    await user.upload(document.querySelector('input[type="file"]'), file)
+
+    await waitFor(() => {
+      expect(window.confirm).toHaveBeenCalledWith(t('ru', 'confirm.importProject', {
+        mode: t('ru', 'mode.web'),
+        count: 3,
+      }))
+      expect(editorView('html').state.doc.toString())
+        .toBe('<main>Импортирован</main>')
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('ru', 'notice.imported'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    expect(screen.getByLabelText('Автозапуск')).not.toBeChecked()
+    expect(screen.getByLabelText('Автоформатирование')).toBeChecked()
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toEqual(
+      expect.objectContaining({
+        html: '<main>Импортирован</main>',
+        autoRun: false,
+        autoFormat: true,
+      }),
+    )
+  })
+
+  it('keeps the current project when an imported ZIP is invalid', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    seedProject({ language: 'ru', html: '<main>Оставить</main>' })
+    const file = new File(['not a zip'], 'broken.zip', {
+      type: 'application/zip',
+    })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: vi.fn(async () => new Uint8Array([1, 2, 3]).buffer),
+    })
+    vi.spyOn(window, 'confirm')
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    await user.upload(document.querySelector('input[type="file"]'), file)
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        t('ru', 'notice.import.invalidArchive'),
+      )
+    })
+    expect(window.confirm).not.toHaveBeenCalled()
+    expect(editorView('html').state.doc.toString()).toBe('<main>Оставить</main>')
+  })
+
+  it('does not replace the current project when ZIP import is cancelled', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const current = seedProject({
+      language: 'ru',
+      javascript: "console.log('оставить')",
+    })
+    const files = buildProjectExportFiles({
+      ...current,
+      javascript: "console.log('заменить')",
+    }, 'javascript')
+    const bytes = createProjectArchive(files)
+    const file = new File([bytes], 'playground-js.zip', {
+      type: 'application/zip',
+    })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: vi.fn(async () => bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      )),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
+    await user.upload(document.querySelector('input[type="file"]'), file)
+
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledOnce())
+    expect(editorView('javascript').state.doc.toString())
+      .toBe("console.log('оставить')")
+    expect(screen.queryByText(t('ru', 'notice.imported'))).not.toBeInTheDocument()
+  })
+
+  it('preserves edits made while an imported archive is still being read', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const current = seedProject({
+      language: 'ru',
+      html: '<main>До чтения</main>',
+    })
+    const bytes = createProjectArchive(buildProjectExportFiles({
+      ...current,
+      javascript: "console.log('импорт')",
+    }, 'javascript'))
+    let finishReading
+    const reading = new Promise((resolve) => {
+      finishReading = () => resolve(bytes.buffer.slice(
+        bytes.byteOffset,
+        bytes.byteOffset + bytes.byteLength,
+      ))
+    })
+    const file = new File([bytes], 'slow-project.zip', {
+      type: 'application/zip',
+    })
+    Object.defineProperty(file, 'arrayBuffer', {
+      value: vi.fn(() => reading),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
+    await user.upload(document.querySelector('input[type="file"]'), file)
+    replaceEditor('html', '<main>Во время чтения</main>')
+    finishReading()
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(t('ru', 'notice.imported'))
+    })
+    await user.click(screen.getByRole('radio', { name: t('ru', 'mode.web') }))
+    expect(editorView('html').state.doc.toString())
+      .toBe('<main>Во время чтения</main>')
   })
 
   it('uses the localized fullscreen close label', async () => {

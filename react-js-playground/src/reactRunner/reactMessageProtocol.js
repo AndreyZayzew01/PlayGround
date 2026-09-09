@@ -3,6 +3,7 @@ export const REACT_RUNNER_EVENT_TYPES = new Set([
   'console',
   'runtime-error',
   'unhandled-rejection',
+  'render-success',
   'complete',
 ])
 

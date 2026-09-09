@@ -14,6 +14,61 @@ describe('diagnostics', () => {
     expect(item.message).toBe('ReferenceError: user is not defined')
   })
 
+  it('explains a missing React hook import and suggests the exact fix', () => {
+    const item = normalizeDiagnostic({
+      source: 'src/App.jsx',
+      severity: 'error',
+      message: 'ReferenceError: useRef is not defined',
+      line: 4,
+      column: 3,
+    }, 'ru')
+
+    expect(item.explanation).toBe('Хук «useRef» используется без импорта из React')
+    expect(item.suggestion).toBe("Добавьте: import { useRef } from 'react'")
+    expect(item.message).toBe('ReferenceError: useRef is not defined')
+  })
+
+  it.each([
+    [
+      "Cannot read properties of undefined (reading 'map')",
+      'Code tries to read a property from null or undefined',
+      'Check that the value exists before reading its properties or calling its methods',
+    ],
+    [
+      'Maximum update depth exceeded',
+      'The component updates state in a loop',
+      'Do not call a state setter during render; also check useEffect dependencies',
+    ],
+    [
+      'Element type is invalid: expected a string but got: undefined',
+      'React received an undefined component',
+      'Check the component import path and whether it uses a default or named export',
+    ],
+    [
+      'Objects are not valid as a React child',
+      'A plain object cannot be rendered directly in JSX',
+      'Render a specific property or convert the object to a string or list of elements',
+    ],
+    [
+      'Invalid hook call. Hooks can only be called inside of the body of a function component.',
+      'A React hook was called in an unsupported place',
+      'Call hooks only at the top level of a function component or custom hook',
+    ],
+  ])('provides detailed React runtime guidance for %s', (
+    message,
+    explanation,
+    suggestion,
+  ) => {
+    const item = normalizeDiagnostic({
+      code: 'react.runnerFailure',
+      source: 'src/App.jsx',
+      message,
+    }, 'en')
+
+    expect(item.explanation).toBe(explanation)
+    expect(item.suggestion).toBe(suggestion)
+  })
+
   it('localizes a structured timeout without exposing the internal marker', () => {
     const item = normalizeDiagnostic({
       code: 'runtime.timeout',

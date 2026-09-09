@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { executeReactProject } from './executeReactProject.js'
 
 function descriptor(overrides = {}) {
@@ -36,6 +36,56 @@ function runtime() {
 }
 
 describe('executeReactProject', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('confirms a successful render after React has had time to commit', () => {
+    vi.useFakeTimers()
+    const { runtimes } = runtime()
+    const emit = vi.fn()
+
+    executeReactProject({
+      descriptor: descriptor(),
+      runtimes,
+      targetDocument: document.implementation.createHTMLDocument('runner'),
+      emit,
+    })
+    vi.runAllTimers()
+
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'render-success',
+    }))
+  })
+
+  it('reports React render errors without confirming the failed render', () => {
+    vi.useFakeTimers()
+    const emit = vi.fn()
+    const runtimes = runtime().runtimes
+    runtimes.ReactDOMClient.createRoot = vi.fn((_container, options) => ({
+      render() {
+        options.onUncaughtError(new ReferenceError('useRef is not defined'))
+      },
+      unmount: vi.fn(),
+    }))
+
+    executeReactProject({
+      descriptor: descriptor(),
+      runtimes,
+      targetDocument: document.implementation.createHTMLDocument('runner'),
+      emit,
+    })
+    vi.runAllTimers()
+
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'runtime-error',
+      message: 'useRef is not defined',
+    }))
+    expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({
+      type: 'render-success',
+    }))
+  })
+
   it('loads relative dependencies once across a CommonJS cycle and mounts the entry', () => {
     const { runtimes, render } = runtime()
     const targetDocument = document.implementation.createHTMLDocument('runner')
@@ -84,7 +134,10 @@ describe('executeReactProject', () => {
       },
     }), runtimes, targetDocument, emit })
 
-    expect(runtimes.ReactDOMClient.createRoot).toHaveBeenCalledWith(targetDocument.getElementById('root'))
+    expect(runtimes.ReactDOMClient.createRoot).toHaveBeenCalledWith(
+      targetDocument.getElementById('root'),
+      expect.objectContaining({ onUncaughtError: expect.any(Function) }),
+    )
     expect(render).toHaveBeenCalledWith({ type: 'main', props: { children: 'React' } })
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({
       type: 'console', args: ['React', 'React', 'React'],

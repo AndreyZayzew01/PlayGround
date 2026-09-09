@@ -1,6 +1,10 @@
 import { EditorView } from '@codemirror/view'
 import { undo } from '@codemirror/commands'
-import { completionStatus, startCompletion } from '@codemirror/autocomplete'
+import {
+  completionStatus,
+  selectedCompletion,
+  startCompletion,
+} from '@codemirror/autocomplete'
 import { openLintPanel } from '@codemirror/lint'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -149,6 +153,35 @@ describe('CodeEditor', () => {
     })
 
     expect(fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })).toBe(false)
+  })
+
+  it('accepts an active JSX completion with Tab', async () => {
+    const value = 'export default () => <inp'
+    render(
+      <CodeEditor
+        {...props}
+        language="jsx"
+        value={value}
+      />,
+    )
+    const editor = screen.getByLabelText('JSX code editor')
+    const view = EditorView.findFromDOM(editor)
+    editor.focus()
+    act(() => {
+      view.dispatch({ selection: { anchor: value.length } })
+      startCompletion(view)
+    })
+
+    await waitFor(() => {
+      expect(completionStatus(view.state)).toBe('active')
+      expect(selectedCompletion(view.state)?.label).toBe('input')
+      expect(document.querySelector('.cm-jsx-inline-completion'))
+        .toHaveTextContent('ut />')
+    })
+
+    fireEvent.keyDown(editor, { key: 'Tab', code: 'Tab', keyCode: 9 })
+
+    expect(view.state.doc.toString()).toBe('export default () => <input />')
   })
 
   it('reports the editor language when it loses focus', () => {

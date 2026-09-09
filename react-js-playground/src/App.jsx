@@ -10,6 +10,10 @@ import {
   getProjectArchiveName,
 } from './export/projectExport.js'
 import { t } from './i18n/i18n.js'
+import {
+  importProjectArchive,
+  ProjectImportError,
+} from './import/projectImport.js'
 import { ResizablePanelGroup } from './layout/ResizablePanelGroup.jsx'
 import {
   DEFAULT_PREVIEW_WIDTH,
@@ -127,6 +131,7 @@ function App() {
   const runPositionMapRef = useRef(null)
   const autoRunTimerRef = useRef(null)
   const formatGenerationRef = useRef(0)
+  const importGenerationRef = useRef(0)
   const workspaceRef = useRef(null)
   const resizePointerRef = useRef(null)
 
@@ -145,7 +150,10 @@ function App() {
     autoRun: project.autoRun,
     autoFormat: project.autoFormat,
   })
-  const { runProject: runReactProject } = reactWorkspace
+  const {
+    clearExecution: clearReactExecution,
+    runProject: runReactProject,
+  } = reactWorkspace
   const reactMode = project.workspaceMode === WORKSPACE_MODE_REACT
 
   const cancelPendingAutoRun = useCallback(() => {
@@ -389,6 +397,41 @@ function App() {
     }
   }, [])
 
+  const handleImportFile = useCallback(async (file) => {
+    const generation = ++importGenerationRef.current
+    try {
+      const archive = await file.arrayBuffer()
+      if (generation !== importGenerationRef.current) return
+      const current = projectRef.current
+      const imported = importProjectArchive(archive, current)
+      const mode = t(current.language, `mode.${imported.summary.mode}`)
+      const confirmed = window.confirm(t(current.language, 'confirm.importProject', {
+        mode,
+        count: imported.summary.fileCount,
+      }))
+      if (!confirmed) return
+
+      formatGenerationRef.current += 1
+      cancelPendingAutoRun()
+      clearReactExecution()
+      runRef.current = null
+      runPositionMapRef.current = null
+      setRun(null)
+      setLogs([])
+      setStaticDiagnostics({ html: [], css: [], javascript: [] })
+      setPreparationDiagnostics([])
+      setRuntimeDiagnostics([])
+      setResult(null)
+      setReveal(null)
+      updateProject(imported.project)
+      setNotice('notice.imported')
+    } catch (error) {
+      if (generation !== importGenerationRef.current) return
+      const code = error instanceof ProjectImportError ? error.code : 'failed'
+      setNotice(`notice.import.${code}`)
+    }
+  }, [cancelPendingAutoRun, clearReactExecution, updateProject])
+
   const handleOpenDiagnostic = useCallback((diagnostic) => {
     if (!editorLanguages.includes(diagnostic.source)) return
     updateProject((current) => ({
@@ -502,6 +545,7 @@ function App() {
           }}
           onReset={handleReset}
           onExport={handleExport}
+          onImportFile={handleImportFile}
           onWorkspaceModeChange={handleWorkspaceModeChange}
           onLanguageChange={(language) => {
             updateProject((current) => ({ ...current, language }))
@@ -530,6 +574,8 @@ function App() {
             reveal={reactWorkspace.reveal}
             logs={reactWorkspace.logs}
             run={reactWorkspace.run}
+            successfulRun={reactWorkspace.successfulRun}
+            previewError={reactWorkspace.previewError}
             onProjectChange={reactWorkspace.handleProjectChange}
             onRun={reactWorkspace.runProject}
             onFormatFile={reactWorkspace.formatFile}

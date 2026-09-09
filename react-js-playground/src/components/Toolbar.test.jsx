@@ -15,6 +15,7 @@ describe('Toolbar', () => {
     const onAutoFormatChange = vi.fn()
     const onThemeModeChange = vi.fn()
     const onExport = vi.fn()
+    const onImportFile = vi.fn()
 
     render(
       <Toolbar
@@ -32,6 +33,7 @@ describe('Toolbar', () => {
         onAutoFormatChange={onAutoFormatChange}
         onThemeModeChange={onThemeModeChange}
         onExport={onExport}
+        onImportFile={onImportFile}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -48,6 +50,11 @@ describe('Toolbar', () => {
     await user.selectOptions(screen.getByLabelText(t('ru', 'settings.theme')), 'dark')
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoRun')))
     await user.click(screen.getByLabelText(t('ru', 'toolbar.autoFormat')))
+    const importedFile = new File(['zip'], 'project.zip', {
+      type: 'application/zip',
+    })
+    await user.upload(document.querySelector('input[type="file"]'), importedFile)
+    await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'export.downloadProject') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.settings') }))
     await user.click(screen.getByRole('button', { name: t('ru', 'toolbar.reset') }))
@@ -60,6 +67,7 @@ describe('Toolbar', () => {
     expect(onAutoFormatChange).toHaveBeenCalledWith(true)
     expect(onThemeModeChange).toHaveBeenCalledWith('dark')
     expect(onExport).toHaveBeenCalledOnce()
+    expect(onImportFile).toHaveBeenCalledWith(importedFile)
   })
 
   it('localizes the saving status in English', () => {
@@ -79,6 +87,7 @@ describe('Toolbar', () => {
         onAutoFormatChange={vi.fn()}
         onThemeModeChange={vi.fn()}
         onExport={vi.fn()}
+        onImportFile={vi.fn()}
         onWorkspaceModeChange={vi.fn()}
       />,
     )
@@ -104,6 +113,7 @@ describe('Toolbar', () => {
       onAutoFormatChange: vi.fn(),
       onThemeModeChange: vi.fn(),
       onExport: vi.fn(),
+      onImportFile: vi.fn(),
       onWorkspaceModeChange,
     }
     const { rerender } = render(

@@ -38,6 +38,8 @@ export function ReactWorkspace({
   reveal,
   logs,
   run,
+  successfulRun,
+  previewError,
   onProjectChange,
   onRun,
   onFormatFile,
@@ -183,13 +185,20 @@ export function ReactWorkspace({
         >
           <ReactPreviewPane
             run={run}
+            successfulRun={successfulRun}
+            error={previewError}
             onEvent={onPreviewEvent}
+            onOpenError={onOpenDiagnostic}
             labels={{
               title: t(language, 'preview.title'),
               frame: t(language, 'preview.reactFrame'),
               reload: t(language, 'preview.reload'),
               openSeparate: t(language, 'preview.openSeparate'),
               close: t(language, 'preview.close'),
+              pendingFrame: t(language, 'preview.pendingReactFrame'),
+              errorTitle: t(language, 'preview.reactErrorTitle'),
+              openError: t(language, 'preview.openError'),
+              suggestionTitle: t(language, 'preview.suggestionTitle'),
             }}
           />
           <OutputPanel
@@ -199,6 +208,7 @@ export function ReactWorkspace({
             diagnostics={diagnostics}
             result={null}
             visibleTabs={['console', 'errors']}
+            errorActivationKey={previewError?.id ?? null}
             onOpenDiagnostic={onOpenDiagnostic}
           />
         </ResizablePanelGroup>

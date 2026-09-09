@@ -18,9 +18,14 @@ describe('project export', () => {
 
     expect(Object.keys(files).sort()).toEqual([
       'index.html',
+      'playground.json',
       'script.js',
       'styles.css',
     ])
+    expect(JSON.parse(files['playground.json'])).toEqual({
+      schemaVersion: 1,
+      mode: 'web',
+    })
     expect(files['index.html']).toContain('<main>Hello</main>')
     expect(files['index.html']).toContain('href="./styles.css"')
     expect(files['index.html']).toContain('src="./script.js"')
@@ -31,7 +36,15 @@ describe('project export', () => {
   it('builds a JavaScript practice project without Web editor markup or styles', () => {
     const files = buildProjectExportFiles(project, 'javascript')
 
-    expect(Object.keys(files).sort()).toEqual(['index.html', 'script.js'])
+    expect(Object.keys(files).sort()).toEqual([
+      'index.html',
+      'playground.json',
+      'script.js',
+    ])
+    expect(JSON.parse(files['playground.json'])).toEqual({
+      schemaVersion: 1,
+      mode: 'javascript',
+    })
     expect(files['index.html']).not.toContain(project.html)
     expect(files['index.html']).not.toContain('styles.css')
     expect(files['index.html']).toContain('src="./script.js"')
@@ -44,6 +57,10 @@ describe('project export', () => {
     expect(files['src/main.jsx']).toBe(
       project.reactProject.files['src/main.jsx'].content,
     )
+    expect(JSON.parse(files['playground.json'])).toEqual({
+      schemaVersion: 1,
+      mode: 'react',
+    })
     expect(files['src/components/Counter.jsx']).toBe(
       project.reactProject.files['src/components/Counter.jsx'].content,
     )
